@@ -138,7 +138,8 @@ are in [docs/game-design.md](docs/game-design.md#balance-targets).
   See [docs/pixel-icon-credits.md](docs/pixel-icon-credits.md).
 - By default, towers and creeps use AI models made for this game: concept art generated with
   an OpenAI image model, turned into 3D with [TRELLIS](https://github.com/microsoft/TRELLIS)
-  (MIT). Tower icons are cut out of the same concept art.
+  (MIT); creeps are rigged and animated in [Blender](https://www.blender.org).
+  Tower icons are cut out of the same concept art.
   See [docs/ai-model-credits.md](docs/ai-model-credits.md) and [docs/ai-creep-credits.md](docs/ai-creep-credits.md).
 - The model gallery (`/gallery.html` on the dev server) can also show the earlier
   low-poly CC0 and CC BY models from
@@ -146,6 +147,8 @@ are in [docs/game-design.md](docs/game-design.md#balance-targets).
   See [docs/model-credits.md](docs/model-credits.md).
 - Music generated for this game with Google's Lyria 3 Pro model (Gemini app).
   See [docs/music-credits.md](docs/music-credits.md).
+- Lightning, meteor and ice crystal effects are adapted from
+  [LinearAbiltyCastingThreeJS](https://github.com/achrefelouafi/LinearAbiltyCastingThreeJS) (MIT).
 - YouTD is the original Warcraft III custom map. This project is a fan
   recreation and is not affiliated with Blizzard Entertainment.
 

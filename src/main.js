@@ -66,6 +66,7 @@ applySettings();
 
 function renderChoices(id, defs, key, onChange) {
   const box = $(id);
+  box.style.setProperty('--n', Math.min(Object.keys(defs).length, 5));
   box.innerHTML = Object.values(defs).map((d) => `<button class="choice ${settings[key] === d.id ? 'on' : ''}" data-v="${d.id}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('');
   box.querySelectorAll('.choice').forEach((b) => b.addEventListener('click', () => {
     settings[key] = b.dataset.v;
@@ -85,6 +86,7 @@ function renderMods() {
   const unlocked = unlockedSet(activeProfile()).modifiers;
   const active = activeModifiers(unlocked);
   const box = $('#opt-mods');
+  box.style.setProperty('--n', Math.min(Object.keys(MODIFIERS).length, 5));
   box.innerHTML = Object.values(MODIFIERS).map((m) => {
     const open = settings.god === 'on' || unlocked.has(m.id);
     const src = ACHIEVEMENT_BY_ID[UNLOCKS.modifiers[m.id].from];
@@ -186,29 +188,33 @@ online.config().then(({ contact }) => {
   for (const c of ICON_CREDITS) byAuthor[c.author] = (byAuthor[c.author] || 0) + 1;
   const modelAuthors = {};
   for (const m of Object.values(MODEL_LIBRARY)) modelAuthors[m.author] = (modelAuthors[m.author] || 0) + 1;
-  $('#credits-text').innerHTML = `Tower and item data from <a href="https://github.com/Praytic/youtd2" target="_blank" rel="noopener">YouTD 2</a> (MIT license),
-    based on YouTD, the Warcraft III map by geX and the YouTD community. The original author of each tower and item is credited in its tooltip.<br><br>Tower and item icons from <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, licensed under
-    <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a> (background removed, recolored), by `
-    + Object.entries(byAuthor).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<b>${a}</b> (${n})`).join(', ')
-    + `. Each icon's source is listed in <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/icon-credits.md" target="_blank" rel="noopener">docs/icon-credits.md</a>.`
-    + `<br><br>Pixel-art tower and item icons from the <a href="https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m" target="_blank" rel="noopener">Pixel Art Atlas</a> by Angais
-    (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>; AI-generated sprites, outlined and upscaled), listed in
-    <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/pixel-icon-credits.md" target="_blank" rel="noopener">docs/pixel-icon-credits.md</a>.`
-    + `<br><br>Tower and creep models from <a href="https://poly.pizza" target="_blank" rel="noopener">Poly Pizza</a> (CC0 and CC BY; compressed, otherwise unchanged)${Object.keys(MESHY_TOWER_MODELS).length ? ' and generated with <a href="https://www.meshy.ai" target="_blank" rel="noopener">Meshy</a>' : ''}, by `
-    + Object.entries(modelAuthors).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<b>${a}</b> (${n})`).join(', ')
-    + `. Each model's title, author and licence are listed in <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/model-credits.md" target="_blank" rel="noopener">docs/model-credits.md</a>.`
-    + `<br><br>AI tower and creep models and the tower icons were made for this game: concept art generated with an OpenAI image model, turned into 3D with
-    <a href="https://github.com/microsoft/TRELLIS" target="_blank" rel="noopener">TRELLIS</a> (MIT licence, Microsoft); see
-    <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/ai-model-credits.md" target="_blank" rel="noopener">docs/ai-model-credits.md</a> and
-    <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/ai-creep-credits.md" target="_blank" rel="noopener">docs/ai-creep-credits.md</a>.`
-    + `<br><br>Music: ${MUSIC_TRACKS.map((t) => `"${t.title}"`).join(', ')}, generated for this game with Google's
-    Lyria 3 Pro music model (Gemini app); see
-    <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/music-credits.md" target="_blank" rel="noopener">docs/music-credits.md</a>.
-    Sound effects are synthesised in-game with Web Audio.<br><br>Lightning bolts, the meteor's burning rock, its molten ground cracks and the erupting ice crystals are adapted from
-    <a href="https://github.com/achrefelouafi/LinearAbiltyCastingThreeJS" target="_blank" rel="noopener">LinearAbiltyCastingThreeJS</a> by mohamedachrefelouafi (MIT license).<br><br>Built with <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT license).
-    Fonts <a href="https://fonts.google.com/specimen/Cinzel" target="_blank" rel="noopener">Cinzel</a>, Cinzel Decorative and
-    <a href="https://fonts.google.com/specimen/Inter" target="_blank" rel="noopener">Inter</a> via Google Fonts, licensed under the
-    <a href="https://openfontlicense.org" target="_blank" rel="noopener">SIL Open Font License</a>.`;
+  const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
+  const doc = (file) => link(`https://github.com/trungtnm/youtd-3js/blob/main/docs/${file}`, `docs/${file}`);
+  const authors = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<b>${a}</b> (${n})`).join(', ');
+  const section = (title, body, wide) => `<div${wide ? ' class="wide"' : ''}><h5>${title}</h5><p>${body}</p></div>`;
+  $('#credits-text').innerHTML = [
+    section('Game data', `Tower and item data from ${link('https://github.com/Praytic/youtd2', 'YouTD 2')} (MIT license),
+      based on YouTD, the Warcraft III map by geX and the YouTD community. The original author of each tower and item is credited in its tooltip.`),
+    section('3D models', `Tower and creep models and the tower icons were made for this game: concept art generated with an OpenAI image model,
+      turned into 3D with ${link('https://github.com/microsoft/TRELLIS', 'TRELLIS')} (MIT licence, Microsoft); creeps rigged and animated in
+      ${link('https://www.blender.org', 'Blender')}. See ${doc('ai-model-credits.md')} and ${doc('ai-creep-credits.md')}.`),
+    section('Music and sound', `${MUSIC_TRACKS.map((t) => `"${t.title}"`).join(', ')}, generated for this game with Google's Lyria 3 Pro
+      music model (Gemini app; SynthID watermark); see ${doc('music-credits.md')}. Sound effects are synthesised in-game with Web Audio.`),
+    section('Effects', `Lightning bolts, the meteor's burning rock, its molten ground cracks and the erupting ice crystals are adapted from
+      ${link('https://github.com/achrefelouafi/LinearAbiltyCastingThreeJS', 'LinearAbiltyCastingThreeJS')} by mohamedachrefelouafi (MIT license).
+      Projectiles, impacts, status and buff effects are made for this game.`),
+    section('Tower and item icons', `From ${link('https://game-icons.net', 'game-icons.net')}, licensed under
+      ${link('https://creativecommons.org/licenses/by/3.0/', 'CC BY 3.0')} (background removed, recolored), by ${authors(byAuthor)}.
+      Each icon's source is listed in ${doc('icon-credits.md')}.<br>Pixel-art icons from the
+      ${link('https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m', 'Pixel Art Atlas')} by Angais
+      (${link('https://creativecommons.org/publicdomain/zero/1.0/', 'CC0 1.0')}; AI-generated sprites, outlined and upscaled), listed in ${doc('pixel-icon-credits.md')}.`, true),
+    section('Low-poly models', `The model gallery's low-poly set, which also fills any slot without an AI model, is from
+      ${link('https://poly.pizza', 'Poly Pizza')} (CC0 and CC BY; compressed, otherwise unchanged)${Object.keys(MESHY_TOWER_MODELS).length ? ` and generated with ${link('https://www.meshy.ai', 'Meshy')}` : ''},
+      by ${authors(modelAuthors)}. Each model's title, author and licence are listed in ${doc('model-credits.md')}.`, true),
+    section('Engine and fonts', `Built with ${link('https://threejs.org', 'three.js')} (MIT license). Fonts
+      ${link('https://fonts.google.com/specimen/Cinzel', 'Cinzel')}, Cinzel Decorative and ${link('https://fonts.google.com/specimen/Inter', 'Inter')}
+      via Google Fonts, licensed under the ${link('https://openfontlicense.org', 'SIL Open Font License')}.`),
+  ].join('');
 }
 
 function showMenu() {
@@ -285,13 +291,23 @@ async function startGame(weekly = false) {
 }
 
 $('#btn-start').addEventListener('click', () => startGame(false));
-// The welcome screen opens on the controls; Start Game moves on to run setup.
+// The welcome screen opens on Start Game and the controls; Start Game moves on to run setup.
 function showMenuStep(setup) {
   $('#menu-intro').classList.toggle('hidden', setup);
   $('#menu-setup').classList.toggle('hidden', !setup);
+  $('#menu').classList.toggle('setup', setup);
   $('#menu').scrollTop = 0;
 }
 $('#btn-setup').addEventListener('click', () => showMenuStep(true));
+// Controls, How to play, Credits and Contact share one framed area under the buttons.
+document.querySelectorAll('.menu-tab').forEach((tab) => tab.addEventListener('click', () => {
+  audio.click();
+  for (const t of document.querySelectorAll('.menu-tab')) {
+    t.classList.toggle('on', t === tab);
+    t.setAttribute('aria-selected', t === tab);
+  }
+  for (const p of document.querySelectorAll('.menu-pane')) p.classList.toggle('hidden', p.dataset.pane !== tab.dataset.tab);
+}));
 $('#btn-back').addEventListener('click', () => showMenuStep(false));
 $('#btn-again').addEventListener('click', () => { $('#endscreen').classList.add('hidden'); showMenu(); });
 // Records the finished run (once per game; God mode is skipped) and shows the summary.
