@@ -144,7 +144,7 @@ are in [docs/game-design.md](docs/game-design.md#balance-targets).
   low-poly CC0 and CC BY models from
   [Poly Pizza](https://poly.pizza) (Quaternius, Kay Lousberg, Poly by Google and others).
   See [docs/model-credits.md](docs/model-credits.md).
-- Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0.
+- Music generated for this game with Google's Lyria 3 Pro model (Gemini app).
   See [docs/music-credits.md](docs/music-credits.md).
 - YouTD is the original Warcraft III custom map. This project is a fan
   recreation and is not affiliated with Blizzard Entertainment.

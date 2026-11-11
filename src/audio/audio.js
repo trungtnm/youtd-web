@@ -238,7 +238,7 @@ export class Audio {
 
   // ---------------------------------------------------------------- music playlist
 
-  // Licensed tracks (see docs/music-credits.md), cross-faded by game mood:
+  // Generated tracks (see docs/music-credits.md), cross-faded by game mood:
   // calm in menus and between waves, battle while creeps march, boss when one is alive.
   _startMusic() {
     this.decks = [new window.Audio(), new window.Audio()];

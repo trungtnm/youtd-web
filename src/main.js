@@ -201,8 +201,9 @@ online.config().then(({ contact }) => {
     <a href="https://github.com/microsoft/TRELLIS" target="_blank" rel="noopener">TRELLIS</a> (MIT licence, Microsoft); see
     <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/ai-model-credits.md" target="_blank" rel="noopener">docs/ai-model-credits.md</a> and
     <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/ai-creep-credits.md" target="_blank" rel="noopener">docs/ai-creep-credits.md</a>.`
-    + `<br><br>Music: ${MUSIC_TRACKS.map((t) => `"<a href="${t.source}" target="_blank" rel="noopener">${t.title}</a>" by ${t.artist}`).join(', ')}
-    (incompetech.com), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; re-encoded to 128 kbps.
+    + `<br><br>Music: ${MUSIC_TRACKS.map((t) => `"${t.title}"`).join(', ')}, generated for this game with Google's
+    Lyria 3 Pro music model (Gemini app); see
+    <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/music-credits.md" target="_blank" rel="noopener">docs/music-credits.md</a>.
     Sound effects are synthesised in-game with Web Audio.<br><br>Lightning bolts, the meteor's burning rock, its molten ground cracks and the erupting ice crystals are adapted from
     <a href="https://github.com/achrefelouafi/LinearAbiltyCastingThreeJS" target="_blank" rel="noopener">LinearAbiltyCastingThreeJS</a> by mohamedachrefelouafi (MIT license).<br><br>Built with <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT license).
     Fonts <a href="https://fonts.google.com/specimen/Cinzel" target="_blank" rel="noopener">Cinzel</a>, Cinzel Decorative and
