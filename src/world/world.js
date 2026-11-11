@@ -12,6 +12,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildEnvironment, disposeEnvironment, updateEnvironment, MAPS, DEFAULT_MAP } from './environment.js';
 import { buildTowerModel, buildCrest, buildCreepModel, preloadCreepModels, creepAttackStyle, RACE_COLORS } from './models.js';
 import { FX } from './fx.js';
+import { AURA_GOLD } from './fx-status.js';
 import { TOWER_MAX_LEVEL, ELEMENTS, RARITIES } from '../data/constants.js';
 import { ITEMS } from '../data/items.js';
 import { worldToTile, tileToWorld, isBuildable, sampleRoute, NEXUS, MAP_W, MAP_D } from '../sim/map-layout.js';
@@ -380,7 +381,8 @@ export class World {
     this.sun.position.copy(L.sunDir).multiplyScalar(80);
     this.hemi.color.set(L.hemiSky); this.hemi.groundColor.set(L.hemiGround); this.hemi.intensity = L.hemiIntensity;
     this.fill.color.set(L.fillColor); this.fill.intensity = L.fillIntensity;
-    this.fill.position.copy(L.fillDir).multiplyScalar(60);
+    // The fill follows the camera (see _updateCamera); the map only sets its height.
+    this.fillLift = L.fillDir.y / Math.max(0.01, Math.hypot(L.fillDir.x, L.fillDir.z));
     this.scene.fog.color.set(L.fogColor); this.scene.fog.density = L.fogDensity;
     this.renderer.toneMappingExposure = L.exposure;
     this.grade.uniforms.uShadowTint.value.set(...L.gradeShadow);
@@ -441,6 +443,10 @@ export class World {
     const sh = this.fx.shake, T = this.realTime = (this.realTime || 0) + dt;
     this.camera.position.set(cx2 + Math.sin(T * 47) * sh * 0.5, cy + Math.sin(T * 61 + 1) * sh * 0.4, cz2 + Math.sin(T * 53 + 2) * sh * 0.5);
     this.camera.lookAt(c.x, 0, c.z);
+    // Fill from the camera's side, a little to the left, so the faces the player sees
+    // stay lit however the view is turned: towers face the creeps, so from the usual
+    // view most of them show their back, away from the sun.
+    this.fill.position.set(Math.sin(c.yaw - 0.35), this.fillLift ?? 0.65, Math.cos(c.yaw - 0.35)).multiplyScalar(60);
   }
 
   // ---------------------------------------------------------------- picking
@@ -629,7 +635,7 @@ export class World {
     const SPELL_COLORS = { arcane: 0x8fb8ff, fire: 0xff7a1a, frost: 0x9fe8ff, storm: 0xc8a8ff, nature: 0x8fe04a, shadow: 0xc04dff, holy: 0xfff2a0, iron: 0xffc070, blood: 0xff3f5a, gold: 0xffd34a };
     const col = (k) => SPELL_COLORS[k] || 0xffffff;
     game.on('cast', ({ tower, active }) => {
-      fx.ring(tower.x, tower.z, 1.8, col(active.effect.fx), 0.5, 0.25);
+      fx.status.pulse(tower, col(active.effect.fx));
       fx.text(tower.x, 4, tower.z, active.name, 'cast');
       audio?.cast(active.effect.fx);
     });
@@ -703,6 +709,24 @@ export class World {
     v.crest.position.y = v.muzzleY + 1.3 + Math.sin(T * 1.6 + t.uid) * 0.08;
     for (const s of v.crest.userData.spin) s.obj.rotation[s.axis] += s.speed * dt;
     for (const f of v.crest.userData.flicker) f.scale.setScalar(1 + Math.sin(T * 11 + t.uid) * 0.06);
+  }
+
+  // A tower inside an aura or under a timed buff gets a ring and sparkles; one that casts
+  // an aura pulses every few seconds so its reach reads without selecting it.
+  _syncBuffFx(t, v, dt) {
+    if (v.buffDef !== t.def) {
+      const auras = t.def.abilities.filter((a) => a.type === 'aura');
+      v.buffDef = t.def;
+      v.selfStats = new Set(auras.filter((a) => a.selfOnly).map((a) => a.stat));
+      v.castsAura = auras.some((a) => !a.selfOnly && a.radius > 0);
+    }
+    let aura = false;
+    if (t.auraMods) for (const k in t.auraMods) if (t.auraMods[k] && !v.selfStats.has(k)) { aura = true; break; }
+    this.fx.status.tower(t, dt, aura, t.buffs?.length > 0);
+    if (v.castsAura && (v.auraPulse = (v.auraPulse ?? t.uid % 3) - dt) <= 0) {
+      v.auraPulse = 3;
+      this.fx.status.pulse(t, AURA_GOLD);
+    }
   }
 
   _removeTower(uid) {
@@ -877,7 +901,7 @@ export class World {
     let vdt = dt;
     if (this.hitStop > 0) { this.hitStop -= realDt; vdt = dt * 0.06; }
     if (this.game) this._syncGame(vdt, T);
-    else { this.overlays.begin(this.camera); this.overlays.end(); this.crowd.begin(); this.crowd.end(); }
+    else { this.overlays.begin(this.camera); this.overlays.end(); this.crowd.begin(); this.crowd.end(); this.fx.status.begin(0); this.fx.status.end(); }
     this.showSelection(sel);
     this._updateCamera(realDt);
     this.fx.update(vdt, window.innerWidth, window.innerHeight, realDt);
@@ -887,6 +911,7 @@ export class World {
 
   _syncGame(dt, T) {
     const g = this.game;
+    this.fx.status.begin(dt);
     // Towers
     for (const t of g.towers.values()) {
       let v = this.towerViews.get(t.uid);
@@ -897,6 +922,7 @@ export class World {
         this.towerBatcher.update(v.batch, v.group);
       }
       this._syncCrest(t, v, dt, T);
+      this._syncBuffFx(t, v, dt);
       const A = v.anim;
       A.mixer?.update(dt);
       for (const s of A.spin) s.obj.rotation[s.axis] += s.speed * dt;
@@ -995,11 +1021,8 @@ export class World {
         this.overlays.bar(gp.x, v.barY, gp.z, v.barW, Math.max(0, c.hp / c.maxHp), c.maxShield > 0 ? c.shield / c.maxShield : 0);
         this.overlays.blob(gp.x, gp.z, v.blobR);
       }
-      // Status particles
-      if (slow > 0 && Math.random() < dt * 6) this.fx.burst(c.x, 0.6, c.z, 0x9fe8ff, 1, 1, 0.6, 0.18, -1);
-      if (c.dots.length && Math.random() < dt * 8) this.fx.burst(c.x, 1, c.z, 0x9fdc4a, 1, 1, 0.5, 0.15, -2);
-      if (c.curse > 0 && Math.random() < dt * 5) this.fx.burst(c.x, 1.6, c.z, 0xc04dff, 1, 0.8, 0.6, 0.18, -1);
-      if (c.stun > 0 && Math.random() < dt * 10) this.fx.burst(c.x, (c.air ? 3.2 : 2.0), c.z, 0xfff6a0, 1, 1.5, 0.3, 0.12, 0);
+      // Status looks: rim tint, particles and stun stars last as long as the status.
+      this.fx.status.creep(c, v, dt, v.group.position.x, v.group.position.z);
     }
     this._syncRaiders(dt, T);
     this.overlays.end();
@@ -1043,6 +1066,7 @@ export class World {
     }
 
     this.crowd.end();
+    this.fx.status.end();
     this.fx.syncProjectiles(g.projectiles, dt, this.tickAlpha);
   }
 

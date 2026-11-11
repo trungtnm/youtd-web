@@ -272,7 +272,9 @@ factor of `0.35 + 0.13 * level` (plus `0.05` per level above 20, up to the cap o
   creeps play a walk or fly clip at their current speed. The procedural model
   stands in until a file arrives. Meshes without normals (TRELLIS output) get
   smooth normals at load, averaged per position so UV seams do not crease. AI
-  creeps have no clips: `attachCreepGlb` hangs them from a pivot (at the feet for
+  creeps are rigged in Blender with Walk or Fly and Attack clips (see
+  `docs/ai-creep-credits.md`), so they take the clip path. A creep model without
+  clips is moved rigidly: `attachCreepGlb` hangs it from a pivot (at the feet for
   walkers, the body centre for flyers) and marks them `anim.rigid`; `poseRigid`
   sets the pivot each frame by gait (biped, quad, flap, buzz, hover) and category
   tempo, and `world.js` adds the raid wind-up and dive, the flyer fall or hover
@@ -284,7 +286,24 @@ factor of `0.35 + 0.13 * level` (plus `0.05` per level above 20, up to the cap o
 - `fx-projectiles.js`: every projectile head in one lit `InstancedMesh` (glowing
   in its own colour, stretched along the path for darts) and every trail in one
   camera-facing ribbon mesh. A landed shot's trail lingers and fades. Raider shots
-  at the nexus (`fx.bolt`) fly through the same batch.
+  at the nexus (`fx.bolt`) fly through the same batch. Tower shots add one
+  instanced mesh per shot kind (made on first use, hidden while none flies) that
+  turns by the kind's motion (tumble, point along the path, flutter).
+- `shot-kinds.js`: reads the shot kind from the tower definition (`def.shot`) and
+  `shotCoverage()` lists families per kind. The kind is picked in
+  `src/data/shot-kinds.js` (keyword rules on the family's first tier name, then
+  element and damage type, then a small override table), which also sets
+  `def.shotSpeed`: the simulation flies a tower's shots at its kind's speed, slow for
+  heavy throws (stone, bomb, magma about 12–13 units/s) so they read in flight and
+  fast for arrows and bullets (30–42).
+- `fx-shots.js`: the shot kinds (procedural head geometry, glow, flight arc and
+  weave, in-flight particles, landing effect). Landings reuse the particle, gib,
+  decal and ground-ring pools.
+- `fx-status.js`: status looks drawn from shared pools: a rim-glow shell per
+  slowed, poisoned, burning or cursed creep (one instanced mesh), stun stars (one
+  instanced mesh), rings and sparkles under towers that sit in an aura or hold a
+  timed buff, and the pulse a tower gives when it casts. `world.js` feeds it each
+  frame. Burn is a fire-element tower's DoT; the simulation has no burn flag.
 - `fx-ground.js`: shockwave rings, flash discs and lingering zones (and the
   meteor's target marker) as one instanced shader on ground quads; the kind
   picks the shape. Scorch marks go to the decal batch.

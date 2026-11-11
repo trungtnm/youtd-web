@@ -360,7 +360,7 @@ export class Game extends Emitter {
     const p = {
       uid: this.newUid(), tower: t, target, kind, base,
       x: t.x, y: 2.4 + t.def.tier * 0.4, z: t.z, sx: t.x, sz: t.z,
-      tx: target.x, tz: target.z, speed: PROJECTILE_SPEED[kind] || 26, arc: t.def.arc, t: 0,
+      tx: target.x, tz: target.z, speed: t.def.shotSpeed || PROJECTILE_SPEED[kind] || 26, arc: t.def.arc, t: 0,
     };
     p.total = dist(p.tx - p.x, p.tz - p.z);
     this.projectiles.push(p);
@@ -784,7 +784,12 @@ export class Game extends Emitter {
         this.onWaveCleared(w);
       }
     }
+    const before = this.activeWaves.length;
     this.activeWaves = this.activeWaves.filter((w) => !w.done);
+    // Auto waves run on the full countdown, which every early call resets; once the
+    // field is clear there is nothing to wait for, so the next wave comes after the
+    // same short breather as with auto waves off.
+    if (this.autoWave && before && !this.activeWaves.length) this.nextWaveTimer = Math.min(this.nextWaveTimer, ECON.clearGap);
 
     if (this.phase === 'running' && this.level < this.finalWave && (this.autoWave || this.activeWaves.length === 0)) {
       this.nextWaveTimer -= dt;

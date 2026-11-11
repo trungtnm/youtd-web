@@ -6,6 +6,8 @@ import { terrainHeight } from './environment.js';
 import { LightningBolts } from './fx-lightning.js';
 import { GroundEffects, GROUND } from './fx-ground.js';
 import { ProjectileBatch } from './fx-projectiles.js';
+import { StatusFx } from './fx-status.js';
+import { shotStyleOf, trailPuff, shotImpact } from './fx-shots.js';
 import { Spikes } from './fx-spikes.js';
 import { meteorGeometry, meteorMaterial, moltenCracks } from './fx-meteor.js';
 
@@ -260,6 +262,7 @@ export class FX {
     this.smoke = new Particles(2500, THREE.NormalBlending);
     scene.add(this.add.points, this.smoke.points);
     this.projectiles = new ProjectileBatch(scene, camera, 768);
+    this.status = new StatusFx(this);
     this._projOut = [];
     this.shots = []; // fx-owned shots (raiders at the nexus), see bolt()
     this.shotId = 0;
@@ -310,15 +313,31 @@ export class FX {
     for (const p of list) {
       const x = p.px === undefined ? p.x : p.px + (p.x - p.px) * alpha;
       const z = p.pz === undefined ? p.z : p.pz + (p.z - p.pz) * alpha;
-      const st = PROJ[p.kind] || PROJ.bullet;
+      // Tower shots get their family's kind; anything else keeps the element's glowing ball.
+      const kind = p.tower ? shotStyleOf(p.tower.def) : null;
+      const st = kind || PROJ[p.kind] || PROJ.bullet;
       const targetY = p.target.air ? 2.6 : 0.9;
       let y = p.y + (targetY - p.y) * p.t;
-      if (p.arc) y += Math.sin(p.t * Math.PI) * Math.min(7, p.total * 0.45);
-      out.push({ uid: p.uid, x, y, z, style: st });
-      // The ribbon trail carries the shape; a few sparks and smoke keep it alive.
-      if (Math.random() < 0.35) this.add.emit(this.time, x, y, z, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, tmpC.set(st.trail), 0.3, st.size * 1.1, 0);
-      if (p.kind === 'magma' || p.kind === 'fireball' || p.kind === 'shell') {
-        this.smoke.emit(this.time, x, y, z, 0, 0.5, 0, tmpC.set(0x3a3330), 0.6, st.size * 2.2, -0.5);
+      const S = kind?.shot;
+      // The sim's own lob stays; a kind that throws (stone, bomb) lifts higher still.
+      const lob = Math.max(p.arc ? Math.min(7, p.total * 0.45) : 0, S ? Math.min(8, p.total * S.arc) : 0);
+      if (lob) y += Math.sin(p.t * Math.PI) * lob;
+      let ox = 0, oz = 0;
+      if (S?.weave) {
+        // Wander sideways and up in waves, pinned to the line at both ends.
+        const w = S.weave, env = Math.sin(p.t * Math.PI), ph = p.t * w.freq * Math.PI * 2 + (p.uid * 2.399) % 6.283;
+        const dx = p.tx - p.sx, dz = p.tz - p.sz, dl = Math.hypot(dx, dz) || 1;
+        ox = (-dz / dl) * Math.sin(ph) * w.amp * env; oz = (dx / dl) * Math.sin(ph) * w.amp * env;
+        y += Math.cos(ph) * w.amp * w.lift * env;
+      }
+      out.push({ uid: p.uid, x: x + ox, y, z: z + oz, style: st });
+      if (kind) trailPuff(this, S.puff, x + ox, y, z + oz);
+      else {
+        // The ribbon trail carries the shape; a few sparks and smoke keep it alive.
+        if (Math.random() < 0.35) this.add.emit(this.time, x, y, z, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, tmpC.set(st.trail), 0.3, st.size * 1.1, 0);
+        if (p.kind === 'magma' || p.kind === 'fireball' || p.kind === 'shell') {
+          this.smoke.emit(this.time, x, y, z, 0, 0.5, 0, tmpC.set(0x3a3330), 0.6, st.size * 2.2, -0.5);
+        }
       }
     }
     for (const s of this.shots) {
@@ -336,9 +355,11 @@ export class FX {
   }
 
   impact(p) {
+    const y = p.target?.air ? 2.6 : 1;
+    const kind = p.tower ? shotStyleOf(p.tower.def) : null;
+    if (kind) { shotImpact(this, kind, p.x, y, p.z); return; }
     const st = PROJ[p.kind] || PROJ.bullet;
     const big = p.kind === 'magma' || p.kind === 'fireball' || p.kind === 'shell' || p.kind === 'phoenix';
-    const y = p.target?.air ? 2.6 : 1;
     this.burst(p.x, y, p.z, st.trail, big ? 18 : 7, big ? 6 : 3, 0.45, st.size * 1.6, 6);
     if (big) this.puff(p.x, 0.6, p.z, 0x4a403a, 4, 0.7, 0.9);
   }

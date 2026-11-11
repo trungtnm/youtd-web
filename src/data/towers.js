@@ -11,6 +11,7 @@ import { TOWER_MODEL_MAP } from './model-map.js';
 import { MESHY_TOWER_MODELS } from './model-library.js';
 import { describeSkill, describeStatMod } from './tower-skills.js';
 import { TOWER_PORTS } from './youtd/tower-ports.js';
+import { shotKindFor, SHOT_SPEED } from './shot-kinds.js';
 
 const UNIT = 94; // Warcraft III distance units per world unit (800 range -> ~8.5)
 
@@ -46,6 +47,7 @@ for (const [famNum, rows] of byFamily) {
   rows.sort((a, b) => a.tier - b.tier);
   const fid = `f${famNum}`;
   const head = rows[0];
+  const shot = shotKindFor(head); // every tier of a family throws the same kind
   const glbSpec = TOWER_MODEL_MAP[head.name] ?? MESHY_TOWER_MODELS[head.name];
   const glb = glbSpec ? (typeof glbSpec === 'string' ? { id: glbSpec } : glbSpec) : undefined;
   FAMILIES[fid] = { id: fid, element: head.element, rarity: head.rarity, tiers: [], names: rows.map((r) => r.name) };
@@ -80,6 +82,7 @@ for (const [famNum, rows] of byFamily) {
       canAttack: row.attackEnabled,
       targets: row.target.includes('SIZE_AIR') ? 'air' : row.target.includes('SIZE_') ? 'ground' : 'all',
       projectile: row.lightning ? 'lightning' : PROJECTILES[row.element], arc: row.arc >= 0.3,
+      shot: row.lightning ? null : shot, shotSpeed: row.lightning ? undefined : SHOT_SPEED[shot],
       model: pickBy(MODELS[row.element], famNum), glb, icon: iconUrl(TOWER_ICON_MAP[head.name]), pixel: towerPixelIcon(head.name),
       lore: `${RARITIES[row.rarity].name} ${row.element} tower by ${row.author}.`,
     };

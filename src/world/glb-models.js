@@ -16,10 +16,27 @@ const ready = new Map();   // id -> gltf, once loaded
 export function loadGlb(id) {
   if (!pending.has(id)) {
     pending.set(id, loader.loadAsync(`/models/${id}.glb`)
-      .then((gltf) => { smoothNormals(gltf.scene); ready.set(id, gltf); return gltf; })
+      .then((gltf) => { smoothNormals(gltf.scene); fixDefaultMetal(gltf.scene); ready.set(id, gltf); return gltf; })
       .catch((err) => { console.warn(`model ${id} failed to load`, err); return null; }));
   }
   return pending.get(id);
+}
+
+// glTF defaults metallic and roughness to 1 when a material leaves them out, as the
+// TRELLIS models do: a fully metallic surface takes no diffuse light, so the sun and
+// fills barely touch it and only the dim environment reflection shows, leaving the
+// model dark (most of all on its shaded side). Without a metal map nothing says the
+// surface is metal, so treat it as a matte painted one.
+function fixDefaultMetal(scene) {
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m.isMeshStandardMaterial || m.metalnessMap || m.metalness < 1) continue;
+      m.metalness = 0;
+      if (!m.roughnessMap) m.roughness = 0.8;
+      m.needsUpdate = true;
+    }
+  });
 }
 
 // TRELLIS models ship without normals, which GLTFLoader draws flat-shaded (and the
