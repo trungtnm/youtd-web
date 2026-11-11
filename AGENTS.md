@@ -102,13 +102,15 @@ results vary by ±15 waves.
   air, boss; challenge bosses use boss, challenge swarms and splitter children
   mass, missing mass and champion models fall back to normal). `npm run
   import:ai-creeps` reads the creep run's manifest (`AI_CREEPS_MANIFEST`, default
-  `plans/261111-0719-creep-model-pipeline/manifest.json`; items with image
-  `approved` and model `done`) and the GLBs in `AI_CREEPS_DIR` (default
-  `public/models/trial/ai-creeps`), thins mass, normal and champion models to a
-  triangle budget, and writes `public/models/ai/creeps/`,
-  `src/world/ai-creep-models.js` (model, gait, yaw and crystal attack per slot)
-  and `docs/ai-creep-credits.md`. The models have no clips, so they move as rigid
-  bodies by gait (`poseRigid` in `src/world/glb-models.js`). The AI set is always
+  `plans/261111-1102-creep-rig-animation/manifest.json`; items with image
+  `approved`, model `done` and `rigged`) and the rigged GLBs in `AI_CREEPS_DIR`
+  (default `plans/261111-1102-creep-rig-animation/rigged`), compresses them and
+  writes `public/models/ai/creeps/`, `src/world/ai-creep-models.js` (model, gait
+  and crystal attack per slot) and `docs/ai-creep-credits.md`. The concepts are
+  drawn in a rest pose and each model is rigged headless in Blender on the GPU PC
+  (`tools/rig-creep.py`, run by the plan's `scripts/rig-all.mjs`: skeleton from mesh cross-sections, bone-heat
+  weights, procedural Walk or Fly and Attack clips, triangle budget per category);
+  the crowd bakes the move clip. `poseRigid` only moves a creep model without clips. The AI set is always
   on (no setting) and covers every tower family and creep slot; the low-poly set
   only fills slots the AI set lacks, and the dev gallery compares the two.
 - `src/data/youtd/generated.js` is generated. Edit `tools/import-youtd2.mjs` or
@@ -126,7 +128,7 @@ results vary by ±15 waves.
   an adaptation: keep it under CC-BY-SA and say so in its credit line.
 - Third-party assets must carry credits: icons in `docs/icon-credits.md` and
   `docs/pixel-icon-credits.md`, models
-  in `docs/model-credits.md`, `docs/ai-model-credits.md` and `docs/ai-creep-credits.md`, and both in the in-game Credits section, music in `docs/music-credits.md` and Credits.
+  in `docs/model-credits.md`, `docs/ai-model-credits.md` and `docs/ai-creep-credits.md`, and both in the in-game Credits section, music in `docs/music-credits.md` and Credits (the current tracks are generated with Google Lyria for this game, not third-party assets).
 
 ## Verifying changes
 

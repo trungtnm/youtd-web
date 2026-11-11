@@ -9,37 +9,41 @@ All 25 models were made for this project; no third-party art is included:
 - Concept images: generated for this project with an OpenAI image model
   (`gpt-image-2`), from prompts written per race and size category.
 - 3D: [TRELLIS](https://github.com/microsoft/TRELLIS) (MIT licence, Microsoft) image-to-3D,
-  run locally, then compressed with glTF-Transform (meshopt, WebP textures at most
-  512 px); mass, normal and champion models are simplified to a triangle budget.
-- Motion: the models have no skeleton; the game moves them as rigid bodies.
+  run locally. The concepts are drawn in a rest pose (A-pose for humanoids, side
+  view for four-legged and dinosaur creeps, spread wings for flyers) so they can be
+  rigged.
+- Rig and motion: Blender (headless) thins each model to its category's triangle
+  budget, fits a skeleton from cross-sections of the mesh, binds it with bone-heat
+  weights from a voxel proxy, and keys procedural Walk or Fly and Attack clips; then
+  glTF-Transform compresses it (meshopt, WebP textures at most 512 px).
 
 Challenge bosses use their race's boss model (gilded), challenge swarms and splitter
 children the mass model.
 
-| Model | Race | Category | Gait | Triangles |
-|---|---|---|---|---|
-| c-undead-mass | undead | mass | biped | 2490 |
-| c-undead-normal | undead | normal | biped | 3996 |
-| c-undead-champion | undead | champion | biped | 5011 |
-| c-undead-air | undead | air | hover | 3990 |
-| c-undead-boss | undead | boss | biped | 7984 |
-| c-brute-mass | brute | mass | biped | 2508 |
-| c-brute-normal | brute | normal | biped | 3990 |
-| c-brute-champion | brute | champion | biped | 4998 |
-| c-brute-air | brute | air | flap | 4002 |
-| c-brute-boss | brute | boss | biped | 7994 |
-| c-humanoid-mass | humanoid | mass | biped | 2494 |
-| c-humanoid-normal | humanoid | normal | biped | 3996 |
-| c-humanoid-champion | humanoid | champion | biped | 5013 |
-| c-humanoid-air | humanoid | air | buzz | 4004 |
-| c-humanoid-boss | humanoid | boss | biped | 7992 |
-| c-arcane-mass | arcane | mass | biped | 2500 |
-| c-arcane-normal | arcane | normal | biped | 4006 |
-| c-arcane-champion | arcane | champion | biped | 4992 |
-| c-arcane-air | arcane | air | hover | 4006 |
-| c-arcane-boss | arcane | boss | biped | 8010 |
-| c-feral-mass | feral | mass | quad | 2506 |
-| c-feral-normal | feral | normal | quad | 4002 |
-| c-feral-champion | feral | champion | quad | 4992 |
-| c-feral-air | feral | air | flap | 4002 |
-| c-feral-boss | feral | boss | biped | 8004 |
+| Model | Race | Category | Skeleton | Clips | Triangles |
+|---|---|---|---|---|---|
+| c-undead-mass | undead | mass | humanoid | Walk, Attack | 2500 |
+| c-undead-normal | undead | normal | humanoid | Walk, Attack | 4000 |
+| c-undead-champion | undead | champion | humanoid | Walk, Attack | 4999 |
+| c-undead-air | undead | air | ghost | Fly, Attack | 4000 |
+| c-undead-boss | undead | boss | humanoid | Walk, Attack | 8000 |
+| c-brute-mass | brute | mass | humanoid | Walk, Attack | 2500 |
+| c-brute-normal | brute | normal | humanoid | Walk, Attack | 3999 |
+| c-brute-champion | brute | champion | humanoid | Walk, Attack | 4999 |
+| c-brute-air | brute | air | wing | Fly, Attack | 4000 |
+| c-brute-boss | brute | boss | humanoid | Walk, Attack | 8000 |
+| c-humanoid-mass | humanoid | mass | humanoid | Walk, Attack | 2500 |
+| c-humanoid-normal | humanoid | normal | humanoid | Walk, Attack | 4000 |
+| c-humanoid-champion | humanoid | champion | humanoid | Walk, Attack | 5000 |
+| c-humanoid-air | humanoid | air | insect | Fly, Attack | 4000 |
+| c-humanoid-boss | humanoid | boss | humanoid | Walk, Attack | 7998 |
+| c-arcane-mass | arcane | mass | humanoid | Walk, Attack | 2500 |
+| c-arcane-normal | arcane | normal | humanoid | Walk, Attack | 3999 |
+| c-arcane-champion | arcane | champion | humanoid | Walk, Attack | 5000 |
+| c-arcane-air | arcane | air | skull | Fly, Attack | 3998 |
+| c-arcane-boss | arcane | boss | humanoid | Walk, Attack | 8000 |
+| c-feral-mass | feral | mass | quad | Walk, Attack | 2500 |
+| c-feral-normal | feral | normal | quad | Walk, Attack | 3999 |
+| c-feral-champion | feral | champion | quad | Walk, Attack | 5000 |
+| c-feral-air | feral | air | wing | Fly, Attack | 4000 |
+| c-feral-boss | feral | boss | dino | Walk, Attack | 6690 |
