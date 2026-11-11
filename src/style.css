@@ -356,7 +356,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .spinner { width: calc(var(--s) * 44px); height: calc(var(--s) * 44px); border-radius: 50%; border: calc(var(--s) * 3px) solid rgba(255,207,90,0.15); border-top-color: var(--gold); animation: spin 0.9s linear infinite; justify-self: center; }
 @keyframes spin { to { transform: rotate(360deg); } }
 #menu { background: radial-gradient(ellipse at center, rgba(8,6,4,0.3), rgba(8,6,4,0.88) 75%); overflow-y: auto; }
-.menu-inner { width: min(calc(var(--s) * 980px), 94vw); text-align: center; padding: calc(var(--s) * 32px) 0; }
+.menu-inner { width: min(calc(var(--s) * 1100px), 94vw); text-align: center; padding: calc(var(--s) * 32px) 0; }
 .title .kicker { letter-spacing: 0.45em; text-transform: uppercase; color: var(--gold); font-family: var(--serif); font-weight: 700; font-size: calc(var(--s) * 12px); text-shadow: 0 1px 0 #000; }
 .title h1 {
   margin: calc(var(--s) * 8px) 0 calc(var(--s) * 6px); font-family: var(--display); font-weight: 900; font-size: clamp(calc(var(--s) * 48px), 8vw, calc(var(--s) * 92px)); letter-spacing: 0.04em; line-height: 1;
@@ -369,9 +369,10 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .opt-group h4 { display: flex; align-items: center; justify-content: center; gap: calc(var(--s) * 12px); margin: 0 0 calc(var(--s) * 8px); font-family: var(--serif); font-weight: 700; letter-spacing: 0.25em; text-transform: uppercase; color: var(--gold); font-size: calc(var(--s) * 12px); text-shadow: 0 1px 0 #000; }
 .opt-group h4::before, .opt-group h4::after { content: ''; width: calc(var(--s) * 60px); height: 1px; background: linear-gradient(90deg, transparent, var(--bronze)); }
 .opt-group h4::after { transform: scaleX(-1); }
-.choices { display: flex; justify-content: center; gap: calc(var(--s) * 8px); flex-wrap: wrap; }
+/* One row per group (up to 5 plates), all plates the same width so short rows stay centred. */
+.choices { display: grid; grid-template-columns: repeat(var(--n, 4), calc(var(--s) * 196px)); justify-content: center; gap: calc(var(--s) * 8px); }
 .choice {
-  position: relative; min-width: calc(var(--s) * 150px); max-width: calc(var(--s) * 220px); padding: calc(var(--s) * 11px) calc(var(--s) * 16px); border-radius: calc(var(--s) * 3px); border: 0;
+  position: relative; width: 100%; display: flex; flex-direction: column; justify-content: flex-start; gap: calc(var(--s) * 2px); padding: calc(var(--s) * 11px) calc(var(--s) * 16px); border-radius: calc(var(--s) * 3px); border: 0;
   background: linear-gradient(180deg, rgba(46, 40, 33, 0.95), rgba(20, 17, 14, 0.95)); text-align: left; transition: filter .15s, transform .1s;
   box-shadow: 0 calc(var(--s) * 2px) calc(var(--s) * 5px) rgba(0, 0, 0, 0.5);
 }
@@ -394,7 +395,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .howto-grid h5 { margin: 0 0 calc(var(--s) * 6px); font-family: var(--serif); color: var(--gold); font-size: calc(var(--s) * 13px); text-shadow: 0 1px 0 #000; }
 .howto-grid p { margin: 0; color: #ddd2bb; font-size: calc(var(--s) * 12.5px); line-height: 1.5; }
 .howto-grid .wide { grid-column: span 2; }
-.controls { margin-top: calc(var(--s) * 14px); }
+
 .controls-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(var(--s) * 12px); margin-top: calc(var(--s) * 14px); }
 .controls-grid > div { position: relative; background: var(--stone-bg); border-radius: calc(var(--s) * 3px); padding: calc(var(--s) * 16px) calc(var(--s) * 18px); }
 .controls-grid h5 { margin: 0 0 calc(var(--s) * 8px); font-family: var(--serif); color: var(--gold); font-size: calc(var(--s) * 13px); text-shadow: 0 1px 0 #000; }
@@ -613,8 +614,31 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 
 /* Wave banner moves down while boss spoils are shown at the top centre. */
 #banner.low { top: 37%; }
-.controls-title { margin: calc(var(--s) * 26px) 0 0; text-align: center; color: var(--gold); font-family: var(--serif); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; font-size: calc(var(--s) * 14px); text-shadow: 0 1px 0 #000; }
-#btn-setup { margin-top: calc(var(--s) * 24px); }
+/* Home: the call to action sits under the title; reference text lives in tabs below it. */
+.menu-actions { margin-bottom: calc(var(--s) * 26px); }
+.menu-actions .row.center { margin-top: calc(var(--s) * 14px); }
+.menu-tabs { display: flex; justify-content: center; gap: calc(var(--s) * 6px); border-bottom: 1px solid rgba(200, 154, 69, 0.35); max-width: calc(var(--s) * 1060px); margin: 0 auto; }
+.menu-tab { position: relative; background: none; border: 0; padding: calc(var(--s) * 8px) calc(var(--s) * 18px) calc(var(--s) * 10px); color: var(--muted); font-family: var(--serif); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; font-size: calc(var(--s) * 12.5px); text-shadow: 0 1px 0 #000; cursor: pointer; transition: color .15s; }
+.menu-tab:hover { color: #e9dcc0; }
+.menu-tab.on { color: var(--gold); }
+.menu-tab.on::after { content: ''; position: absolute; left: 18%; right: 18%; bottom: -1px; height: calc(var(--s) * 2px); background: linear-gradient(90deg, transparent, var(--gold), transparent); box-shadow: 0 0 calc(var(--s) * 8px) rgba(255, 190, 70, 0.6); }
+.menu-tab:focus-visible { outline: 1px solid var(--gold); outline-offset: calc(var(--s) * -3px); }
+.menu-pane { text-align: left; max-width: calc(var(--s) * 1060px); margin: 0 auto; }
+.menu-pane .controls-grid, .menu-pane .howto-grid { margin-top: calc(var(--s) * 14px); }
+.menu-pane.credits { max-width: calc(var(--s) * 900px); }
+.credits-grid p { font-size: calc(var(--s) * 11.5px); line-height: 1.55; color: #c9bda6; }
+.credits-grid a { color: #a8d6ff; position: relative; z-index: 3; }
+/* Run setup: Back, the best score and the start button stay in view while the options scroll. */
+.setup-bar { position: sticky; bottom: 0; z-index: 4; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: calc(var(--s) * 16px); margin: calc(var(--s) * -10px) auto 0; padding: calc(var(--s) * 14px) calc(var(--s) * 24px); max-width: calc(var(--s) * 1100px);
+  background: linear-gradient(180deg, rgba(10, 8, 6, 0), rgba(10, 8, 6, 0.92) 28%, rgba(10, 8, 6, 0.96)); }
+.setup-bar #btn-back { justify-self: start; }
+/* During run setup the title shrinks so the options start higher. */
+#menu.setup .title .sub, #menu.setup .title .kicker { display: none; }
+#menu.setup .title h1 { font-size: calc(var(--s) * 54px); }
+#menu.setup .menu-inner { padding-top: calc(var(--s) * 18px); }
+#menu.setup .opts { margin-top: calc(var(--s) * 14px); }
+.setup-bar .best { grid-column: 3; grid-row: 1; justify-self: end; margin: 0; text-align: right; max-width: calc(var(--s) * 320px); }
+.setup-bar #btn-start { grid-column: 2; grid-row: 1; }
 #btn-back { margin-top: calc(var(--s) * 18px); }
 
 /* ---------------------------------------------------------------- hall of records */

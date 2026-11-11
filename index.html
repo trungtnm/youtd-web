@@ -95,8 +95,17 @@
         <p class="sub">Research the elements, draft your towers, and hold the portal against an endless march.</p>
       </div>
       <div id="menu-intro">
-        <div class="howto controls">
-          <h3 class="controls-title">Controls</h3>
+        <div class="menu-actions">
+          <button id="btn-setup" class="btn gold big">Start Game</button>
+          <div class="row center"><button class="btn open-hall">Hall of Records</button><button class="btn open-boards">Leaderboards</button></div>
+        </div>
+        <div class="menu-tabs" role="tablist">
+          <button class="menu-tab on" data-tab="controls" role="tab" aria-selected="true">Controls</button>
+          <button class="menu-tab" data-tab="howto" role="tab" aria-selected="false">How to play</button>
+          <button class="menu-tab" data-tab="credits" role="tab" aria-selected="false">Credits</button>
+          <button class="menu-tab" data-tab="contact" role="tab" aria-selected="false" id="contact" hidden>Contact</button>
+        </div>
+        <section class="menu-pane controls" data-pane="controls" role="tabpanel">
           <div class="controls-grid">
             <div>
               <h5>Mouse</h5>
@@ -131,9 +140,18 @@
               </dl>
             </div>
           </div>
-        </div>
-        <button id="btn-setup" class="btn gold big">Start Game</button>
-        <div class="row center"><button class="btn open-hall">Hall of Records</button><button class="btn open-boards">Leaderboards</button></div>
+        </section>
+        <section class="menu-pane hidden" data-pane="howto" role="tabpanel">
+          <div class="howto-grid">
+            <div><h5>Elements and research</h5><p>Towers belong to seven elements. Spend knowledge tomes to research an element: higher levels unlock stronger tiers and rarer towers.</p></div>
+            <div><h5>Armor matters</h5><p>Each attack type is strong against one armor and weak against others. Divine armor shrugs off everything except Essence. Check the incoming wave and adapt.</p></div>
+            <div><h5>Waves</h5><p>Mass, normal, air and boss waves arrive with random races and special traits. Every 8th wave is a Challenge: it cannot hurt the portal but pays out for every hit.</p></div>
+            <div><h5>Grow your towers</h5><p>Towers level up from kills, carry items dropped by creeps, and drink oils for permanent power. Combine spare items with Transmute.</p></div>
+            <div class="wide"><h5>Few towers, deep builds</h5><p>Untrained towers are weak: level 0 deals 35% damage, level 5 100%, level 25 about 360%. Levels go up to 30, and items multiply on top. Every tower starts with 1 item slot and gains one every 10 waves (6 at wave 50), and picks a perk every 5 levels. A tower may carry any number of unique items. From two thirds into the run (wave 80 of 120), spend spare gold on Train to level your carries.</p></div>
+          </div>
+        </section>
+        <section class="menu-pane hidden" data-pane="credits" role="tabpanel"><div id="credits-text" class="howto-grid credits-grid"></div></section>
+        <section class="menu-pane credits hidden" data-pane="contact" role="tabpanel"><p>Questions, bug reports or ideas for the game? Write to <a id="contact-link"></a>.</p></section>
       </div>
       <div id="menu-setup" class="hidden">
         <div class="opts panel">
@@ -144,27 +162,11 @@
           <div class="opt-group"><h4>Challenge modifiers</h4><div class="choices" id="opt-mods"></div></div>
           <div class="opt-group"><h4>Testing</h4><div class="choices" id="opt-god"></div></div>
         </div>
-        <button id="btn-start" class="btn gold big">Defend the Portal</button>
-        <div class="best" id="best-score"></div>
-        <details class="howto">
-          <summary>How to play</summary>
-          <div class="howto-grid">
-            <div><h5>Elements and research</h5><p>Towers belong to seven elements. Spend knowledge tomes to research an element: higher levels unlock stronger tiers and rarer towers.</p></div>
-            <div><h5>Armor matters</h5><p>Each attack type is strong against one armor and weak against others. Divine armor shrugs off everything except Essence. Check the incoming wave and adapt.</p></div>
-            <div><h5>Waves</h5><p>Mass, normal, air and boss waves arrive with random races and special traits. Every 8th wave is a Challenge: it cannot hurt the portal but pays out for every hit.</p></div>
-            <div><h5>Grow your towers</h5><p>Towers level up from kills, carry items dropped by creeps, and drink oils for permanent power. Combine spare items with Transmute.</p></div>
-            <div class="wide"><h5>Few towers, deep builds</h5><p>Untrained towers are weak: level 0 deals 35% damage, level 5 100%, level 25 about 360%. Levels go up to 30, and items multiply on top. Every tower starts with 1 item slot and gains one every 10 waves (6 at wave 50), and picks a perk every 5 levels. A tower may carry any number of unique items. From two thirds into the run (wave 80 of 120), spend spare gold on Train to level your carries.</p></div>
-          </div>
-        </details>
-        <details class="credits">
-          <summary>Credits</summary>
-          <p id="credits-text"></p>
-        </details>
-        <details class="credits" id="contact" hidden>
-          <summary>Contact</summary>
-          <p>Questions, bug reports or ideas for the game? Write to <a id="contact-link"></a>.</p>
-        </details>
-        <div class="row center"><button id="btn-back" class="btn">Back to controls</button><button class="btn open-hall">Hall of Records</button><button class="btn open-boards">Leaderboards</button></div>
+        <div class="setup-bar">
+          <button id="btn-back" class="btn">Back</button>
+          <div class="best" id="best-score"></div>
+          <button id="btn-start" class="btn gold big">Defend the Portal</button>
+        </div>
       </div>
     </div>
   </div>
