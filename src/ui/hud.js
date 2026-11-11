@@ -481,17 +481,15 @@ export class HUD {
     }
     this.element = f.element;
     this.renderBuild(true);
-    // Highest unlocked tier the player can afford, else tier 1.
-    const unlocked = f.tiers.map((id) => TOWERS[id]).filter((d) => g.research[d.element] >= d.reqLevel);
-    if (!unlocked.length) {
-      const d = TOWERS[f.tiers[0]];
+    // Only a family's first tier can be built; higher tiers come from upgrading it.
+    const d = TOWERS[f.tiers[0]];
+    if (g.research[d.element] < d.reqLevel) {
       this.toast(`Research ${ELEMENTS[f.element].name} to level ${d.reqLevel} to unlock ${d.name}`, 'warn');
       this.flashCard(d.id);
       return;
     }
-    const pick = [...unlocked].reverse().find((d) => g.gold >= d.totalCost && g.tomes >= d.tomeCost) || unlocked[0];
-    this.startPlacing(pick.id);
-    this.flashCard(pick.id);
+    this.startPlacing(d.id);
+    this.flashCard(d.id);
     this.hint('Place the revealing tower where its <b>blue detection ring</b> covers the path · <b>Right click</b> to cancel');
   }
 
