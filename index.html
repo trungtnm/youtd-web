@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Cinzel+Decorative:wght@700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/pixel-icons.css" />
 </head>
 <body>
   <div id="app"></div>
@@ -18,11 +19,11 @@
     <header id="topbar">
       <div class="brand">YouTD <span>Reforged</span></div>
       <div class="res-group">
-        <div class="res" data-tip="Gold: build and upgrade towers. Earned from kills, wave income and interest."><i>◉</i><b id="r-gold">0</b></div>
-        <div class="res tomes" data-tip="Knowledge tomes: research elements and unlock rarer towers. +3 per wave."><i>📘</i><b id="r-tomes">0</b></div>
-        <div class="res food" data-tip="Towers built. There is no tower limit, but untrained towers are weak: a level 0 tower deals only 35% damage. Grow a few champions instead of filling the map."><i>🏰</i><b id="r-food">0</b></div>
+        <div class="res" data-tip="Gold: build and upgrade towers. Earned from kills, wave income and interest."><i class="pxi pxi-res-gold">◉</i><b id="r-gold">0</b></div>
+        <div class="res tomes" data-tip="Knowledge tomes: research elements and unlock rarer towers. +3 per wave."><i class="pxi pxi-res-tomes">📘</i><b id="r-tomes">0</b></div>
+        <div class="res food" data-tip="Towers built. There is no tower limit, but untrained towers are weak: a level 0 tower deals only 35% damage. Grow a few champions instead of filling the map."><i class="pxi pxi-res-food">🏰</i><b id="r-food">0</b></div>
         <div class="res lives" data-tip="Portal integrity. Leaking creeps drain it; at 0% the portal falls.">
-          <i>◆</i><div class="lifebar"><div id="r-livesbar"></div></div><b id="r-lives">100%</b>
+          <i class="pxi pxi-res-lives">◆</i><div class="lifebar"><div id="r-livesbar"></div></div><b id="r-lives">100%</b>
         </div>
       </div>
       <div class="wave-box">

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mat, glow } from '../models.js';
 import {
   fbm, hash, HALF_X, HALF_Z, distToRoute, outside, onEntryRoad, clearOfRoad as clearOf, nearTileCentre, mk, instanced,
-  buildPathRibbon, buildAirLane, riftMaterial, GROUND_ROUTE, BLOCKED_TILES, SPAWN, PORTAL, PORTAL_DIR, NEXUS, tileToWorld,
+  buildPathRibbon, buildAirLane, riftMaterial, GROUND_ROUTE, BLOCKED_TILES, SPAWN, PORTAL, PORTAL_DIR, NEXUS, tileToWorld, roadStripGeometry, STONE_CELLS,
 } from './shared.js';
 
 const ROAD_HALF = 1.25;
@@ -244,6 +244,7 @@ function buildRoad() {
       .replace('#include <common>', `#include <common>
         varying vec2 vRoad;
         uniform vec2 uA[${segs.length}]; uniform vec2 uB[${segs.length}]; uniform float uHalf; uniform vec2 uSpawn; uniform float uEdgeX; uniform float uTime;
+        ${STONE_CELLS}
         vec2 rh2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
         float segDist(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * t); }
         float lineMask(vec2 l, float ang, float w){ return smoothstep(w, w * 0.4, abs(dot(l, vec2(-sin(ang), cos(ang))))); }`)
@@ -258,8 +259,8 @@ function buildRoad() {
           // Flagstones: jittered cells; mortar where the two nearest centres are about equally far.
           vec2 q = p * 1.15; vec2 cell = floor(q); vec2 f = fract(q);
           float d1 = 8.0, d2 = 8.0; vec2 id = vec2(0.0); vec2 rel = vec2(0.0);
-          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-            vec2 g = vec2(float(x), float(y)); vec2 o = rh2(cell + g) * 0.8 + 0.1;
+          for (int y = STONE_LO; y <= 1; y++) for (int x = STONE_LO; x <= 1; x++) {
+            vec2 g = STONE_BASE + vec2(float(x), float(y)); vec2 o = rh2(cell + g) * 0.8 + 0.1;
             vec2 dv = f - g - o; float dd = length(dv);
             if (dd < d1) { d2 = d1; d1 = dd; id = cell + g; rel = dv; } else if (dd < d2) d2 = dd;
           }
@@ -291,9 +292,8 @@ function buildRoad() {
         }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += runeGlow;');
   };
-  const geo = new THREE.PlaneGeometry(HALF_X * 2 + 40, HALF_Z * 2 + 4);
-  geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(geo, material);
+  // The ragged border reaches about 0.18 past the half width.
+  const m = new THREE.Mesh(roadStripGeometry(ROAD_HALF + 0.3), material);
   m.position.y = 0.02;
   m.receiveShadow = true;
   m.userData.uniforms = uniforms;

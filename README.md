@@ -49,6 +49,7 @@ To open the game from another device on your network, run
 | `npm run import:youtd` | Regenerate `src/data/youtd/generated.js` from `third_party/youtd2` |
 | `npm run import:models` | Download and compress the tower and creep models in `src/data/model-map.js`; with `MESHY_API_KEY`, generate missing tower models with Meshy |
 | `npm run import:icons` | Copy the icons chosen in `src/data/icon-map.js` from a game-icons clone (`GAME_ICONS_DIR`) |
+| `npm run import:pixel-icons` | Build the pixel icon atlas from the sprites chosen in `src/data/pixel-icon-map.js` (`PIXEL_ATLAS_DIR`, the extracted Pixel Art Atlas ZIP) |
 
 ## Controls
 
@@ -131,8 +132,17 @@ are in [docs/game-design.md](docs/game-design.md#balance-targets).
   In-game descriptions are written from the ported mechanics.
 - Tower and item icons are from [game-icons.net](https://game-icons.net) (CC BY 3.0).
   See [docs/icon-credits.md](docs/icon-credits.md).
-- Tower and creep models are CC0 and CC BY models from [Poly Pizza](https://poly.pizza)
-  (Quaternius, Kay Lousberg, Poly by Google and others).
+- Pixel-art tower and item icons (the default; Settings switches back to the
+  glyphs) are AI-generated sprites from the
+  [Pixel Art Atlas](https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m) (CC0 1.0).
+  See [docs/pixel-icon-credits.md](docs/pixel-icon-credits.md).
+- By default, towers and creeps use AI models made for this game: concept art generated with
+  an OpenAI image model, turned into 3D with [TRELLIS](https://github.com/microsoft/TRELLIS)
+  (MIT). Tower icons are cut out of the same concept art.
+  See [docs/ai-model-credits.md](docs/ai-model-credits.md) and [docs/ai-creep-credits.md](docs/ai-creep-credits.md).
+- The model gallery (`/gallery.html` on the dev server) can also show the earlier
+  low-poly CC0 and CC BY models from
+  [Poly Pizza](https://poly.pizza) (Quaternius, Kay Lousberg, Poly by Google and others).
   See [docs/model-credits.md](docs/model-credits.md).
 - Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0.
   See [docs/music-credits.md](docs/music-credits.md).

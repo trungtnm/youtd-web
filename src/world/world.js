@@ -4,9 +4,8 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { LiteBloomPass } from './lite-bloom.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -14,6 +13,7 @@ import { buildEnvironment, disposeEnvironment, updateEnvironment, MAPS, DEFAULT_
 import { buildTowerModel, buildCrest, buildCreepModel, preloadCreepModels, creepAttackStyle, RACE_COLORS } from './models.js';
 import { FX } from './fx.js';
 import { TOWER_MAX_LEVEL, ELEMENTS, RARITIES } from '../data/constants.js';
+import { ITEMS } from '../data/items.js';
 import { worldToTile, tileToWorld, isBuildable, sampleRoute, NEXUS, MAP_W, MAP_D } from '../sim/map-layout.js';
 
 // Leaked creeps attacking the crystal: seconds per strike, strikes before the crystal
@@ -28,18 +28,23 @@ import { CreepOverlays } from './creep-overlays.js';
 import { CreepCrowd } from './creep-crowd.js';
 import { TowerBatcher } from './tower-batcher.js';
 import { InstanceProxies } from './instance-proxies.js';
-import { setCreepCrowd } from './glb-models.js';
+import { setCreepCrowd, poseRigid, rigidStride } from './glb-models.js';
 
 const WHITE = new THREE.Color(1, 1, 1);
 
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uFlash: { value: 0 }, uTime: { value: 0 }, uLow: { value: 0 }, uWhite: { value: 0 }, uShadowTint: { value: new THREE.Vector3() }, uHighlightTint: { value: new THREE.Vector3() } },
+  uniforms: { tDiffuse: { value: null }, uFlash: { value: 0 }, uTime: { value: 0 }, uLow: { value: 0 }, uWhite: { value: 0 }, uShadowTint: { value: new THREE.Vector3() }, uHighlightTint: { value: new THREE.Vector3() },
+    uBloomA: { value: null }, uBloomB: { value: null }, uBloomW: { value: new THREE.Vector2() }, toneMappingExposure: { value: 1 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform float uFlash; uniform float uTime; uniform float uLow; uniform float uWhite;
     uniform vec3 uShadowTint; uniform vec3 uHighlightTint; varying vec2 vUv;
+    uniform sampler2D uBloomA; uniform sampler2D uBloomB; uniform vec2 uBloomW;
+    #include <tonemapping_pars_fragment>
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
+      // Bloom (lite-bloom.js), weighted per level; zero weights when bloom is off.
+      c.rgb += texture2D(uBloomA, vUv).rgb * uBloomW.x + texture2D(uBloomB, vUv).rgb * uBloomW.y;
       vec2 d = vUv - 0.5;
       float v = smoothstep(0.85, 0.25, length(d * vec2(1.0, 0.8)));
       c.rgb *= mix(0.55, 1.0, v);
@@ -54,6 +59,13 @@ const GradeShader = {
       // Big-kill flash: brightest at the centre, fading toward the edges.
       c.rgb = mix(c.rgb, vec3(1.0, 0.96, 0.88), uWhite * 0.22 * (1.0 - edge * 0.6));
       gl_FragColor = c;
+      // What OutputPass did: tone mapping and the sRGB transfer.
+      #ifdef ACES_FILMIC_TONE_MAPPING
+      gl_FragColor.rgb = ACESFilmicToneMapping(gl_FragColor.rgb);
+      #endif
+      #ifdef SRGB_TRANSFER
+      gl_FragColor = sRGBTransferOETF(gl_FragColor);
+      #endif
     }`,
 };
 
@@ -71,10 +83,12 @@ const STREAKS = [
 // the shadow map every Nth frame: towers and props stand still, so only moving
 // creeps and tower animations show the lag, and the shadow pass is about a third of
 // all draw calls.
+// haze: the maps' full-screen fog and mist sheets, a transparent shader over the
+// whole field. liteRoad: the cheaper flagstone road shader (see roadLiteMaterial).
 export const QUALITY = {
-  low:    { pixelRatioCap: 1,    creepShadows: false, bloomScale: 0.25, shadowEvery: 4 },
-  medium: { pixelRatioCap: 1.25, creepShadows: false, bloomScale: 0.5, shadowEvery: 3 },
-  high:   { pixelRatioCap: 1.5,  creepShadows: true,  bloomScale: 0.5, shadowEvery: 2 },
+  low:    { pixelRatioCap: 1,    creepShadows: false, bloomScale: 0.25, shadowEvery: 4, haze: false, liteRoad: true },
+  medium: { pixelRatioCap: 1.25, creepShadows: false, bloomScale: 0.5, shadowEvery: 3, haze: true, liteRoad: false },
+  high:   { pixelRatioCap: 1.5,  creepShadows: true,  bloomScale: 0.5, shadowEvery: 2, haze: true, liteRoad: false },
 };
 
 const easeOutBack = (k) => 1 + 2.70158 * Math.pow(k - 1, 3) + 1.70158 * Math.pow(k - 1, 2);
@@ -134,18 +148,27 @@ export class World {
     // Post-processing
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.75, 0.55, 0.82);
-    // Bloom is blurry by nature: run it at a fraction of the resolution.
+    // Bloom blurs the bright parts at a fraction of the resolution; the grade pass adds
+    // it back, tone-maps and converts to sRGB in the same full-screen pass, so the
+    // chain has no separate bloom blend or output pass (each full-screen pass is a full
+    // load and store of the frame on tile-based GPUs).
+    this.bloom = new LiteBloomPass(0.75, 0.55, 0.82);
     const bloomSetSize = this.bloom.setSize.bind(this.bloom);
     this.bloom.setSize = (w, h) => bloomSetSize(Math.round(w * this.quality.bloomScale), Math.round(h * this.quality.bloomScale));
     composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
+    this.grade.material.defines.ACES_FILMIC_TONE_MAPPING = '';
+    this.grade.material.defines.SRGB_TRANSFER = '';
+    // The shader tone-maps itself; three must not add its own when grade draws to the screen.
+    this.grade.material.toneMapped = false;
+    this.grade.uniforms.uBloomA.value = this.bloom.textureA;
+    this.grade.uniforms.uBloomB.value = this.bloom.textureB;
     composer.addPass(this.grade);
     // On high-DPI screens the extra pixels already smooth edges; skip SMAA there.
+    // SMAA runs last, on the tone-mapped sRGB image it is designed for.
     this.smaa = new SMAAPass();
     this.smaa.enabled = window.devicePixelRatio < 1.5;
     composer.addPass(this.smaa);
-    composer.addPass(new OutputPass());
     this.composer = composer;
     this.setMap(DEFAULT_MAP);
 
@@ -225,6 +248,39 @@ export class World {
     this.resize();
     for (const v of this.creepViews.values()) this._creepShadow(v);
     this.crowd.setShadows(q.creepShadows);
+    this._applyEnvQuality();
+  }
+
+  // Adaptive resolution: when frames run slow for a second (under about 54 fps) the
+  // pixel ratio steps down by 0.125, at most to 1; after three seconds of headroom it
+  // steps back up to the preset's cap. Fast machines keep full sharpness; slow GPUs
+  // trade a little sharpness for a steady frame rate. Each step reallocates the
+  // post-processing buffers, so steps are at least two seconds apart.
+  _adaptResolution(dt) {
+    if (!(dt > 0) || dt > 0.25) return; // tab switches and stalls are not load
+    const A = this._adapt ||= { t: 0, n: 0, sum: 0, slowFor: 0, fastFor: 0, last: 0 };
+    A.t += dt; A.sum += dt; A.n++;
+    if (A.sum < 1) return;
+    const avg = A.sum / A.n;
+    A.sum = 0; A.n = 0;
+    const cap = Math.min(window.devicePixelRatio, this.quality.pixelRatioCap);
+    const cur = this.renderer.getPixelRatio();
+    A.slowFor = avg > 1 / 54 ? A.slowFor + 1 : 0;
+    A.fastFor = avg < 1 / 58 ? A.fastFor + 1 : 0;
+    let next = cur;
+    if (A.slowFor >= 1 && cur > 1) next = Math.max(1, cur - 0.125);
+    else if (A.fastFor >= 3 && cur < cap) next = Math.min(cap, cur + 0.125);
+    if (next === cur || A.t - A.last < 2) return;
+    A.last = A.t; A.slowFor = 0; A.fastFor = 0;
+    this.renderer.setPixelRatio(next);
+    this.resize();
+  }
+
+  // The quality settings that live on the map's own objects.
+  _applyEnvQuality() {
+    for (const o of this.env?.haze || []) o.visible = this.quality.haze;
+    const road = this.env?.roadMaterials;
+    if (road) this.env.road.material = this.quality.liteRoad ? road.lite : road.full;
   }
 
   // Debug switch: false makes creeps spawned from now on clone their model again.
@@ -318,6 +374,7 @@ export class World {
     if (this.env) disposeEnvironment(this.scene, this.env);
     this.env = buildEnvironment(this.scene, mulberry32(1337), map.id);
     this.env.grid.material.uniforms.uShow.value = shown;
+    this._applyEnvQuality();
     const L = map.lighting;
     this.sun.color.set(L.sunColor); this.sun.intensity = L.sunIntensity;
     this.sun.position.copy(L.sunDir).multiplyScalar(80);
@@ -509,7 +566,12 @@ export class World {
       }
       fx.burst(NEXUS.x, 3.6, NEXUS.z, 0xff3a3a, 30, 6, 0.8, 0.35, 4);
     });
-    game.on('towerBuilt', (t) => { this._addTower(t, true); fx.buildDust(t.x, t.z, ELEMENTS[t.def.element].color); audio?.build(); });
+    game.on('towerBuilt', (t) => {
+      this._addTower(t, true);
+      const r = RARITIES[t.def.rarity];
+      fx.buildFanfare(t.x, t.z, r.idx, ELEMENTS[t.def.element].color, r.color, t.def.name);
+      audio?.build();
+    });
     game.on('towerUpgraded', (t) => {
       this._removeTower(t.uid);
       this._addTower(t, true);
@@ -542,9 +604,27 @@ export class World {
     game.on('immune', (c) => { if (Math.random() < 0.2) fx.text(c.x, 2.4, c.z, 'immune', 'miss'); });
     game.on('shieldBreak', (c) => { fx.burst(c.x, H(c), c.z, 0x8fd0ff, 24, 5, 0.5, 0.3, 4); audio?.shieldBreak(); });
     game.on('blink', ({ creep, from }) => fx.blink(from, creep));
-    game.on('bossSpawned', () => audio?.bossHorn());
+    game.on('bossSpawned', (c) => { fx.bossRift(c.x, c.z, RACE_COLORS[c.race]?.accent ?? 0xa070ff); audio?.bossHorn(); });
+    // Mass waves spawn many creeps a second; one rift every few frames reads the same.
+    let lastRift = -1;
+    game.on('creepSpawned', (c) => {
+      if (c.size === 'boss' || c.size === 'challenge' || fx.time - lastRift < 0.08) return;
+      lastRift = fx.time;
+      fx.spawnRift(c.x, c.z, c.air ? 2.6 : 1);
+    });
     game.on('waveStart', (w) => audio?.waveHorn(w.challenge));
-    game.on('research', () => audio?.research());
+    game.on('waveCleared', ({ challenge }) => fx.waveClear(NEXUS.x, NEXUS.z, challenge));
+    game.on('research', ({ element }) => { fx.researchFx(NEXUS.x, NEXUS.z, ELEMENTS[element].color); audio?.research(); });
+    game.on('equip', ({ tower, item }) => fx.equipFx(tower, RARITIES[ITEMS[item.id].rarity].color));
+    game.on('oil', ({ tower, item }) => fx.oilFx(tower, RARITIES[ITEMS[item.id].rarity].color));
+    // Train max fires once per level bought; one effect per burst is enough.
+    const lastTrain = new Map();
+    game.on('trained', (t) => {
+      if (fx.time - (lastTrain.get(t.uid) ?? -1) < 0.25) return;
+      lastTrain.set(t.uid, fx.time);
+      fx.trainFx(t);
+    });
+    game.on('victory', () => fx.fireworks(NEXUS.x, NEXUS.z, Object.values(ELEMENTS).map((e) => e.color)));
     // Ability engine visuals
     const SPELL_COLORS = { arcane: 0x8fb8ff, fire: 0xff7a1a, frost: 0x9fe8ff, storm: 0xc8a8ff, nature: 0x8fe04a, shadow: 0xc04dff, holy: 0xfff2a0, iron: 0xffc070, blood: 0xff3f5a, gold: 0xffd34a };
     const col = (k) => SPELL_COLORS[k] || 0xffffff;
@@ -766,6 +846,7 @@ export class World {
   // ---------------------------------------------------------------- frame
 
   render(dt, sel, realDt = dt) {
+    this._adaptResolution(realDt);
     this.time += dt;
     const T = this.time;
     const env = this.env;
@@ -784,6 +865,9 @@ export class World {
     nx.pillarMat.opacity = 0.08 + 0.05 * Math.sin(T * 2) + this.nexusHit * 0.2;
     this.grade.uniforms.uFlash.value = Math.max(0, this.grade.uniforms.uFlash.value - dt * 2.5);
     this.grade.uniforms.uTime.value = T;
+    this.grade.uniforms.toneMappingExposure.value = this.renderer.toneMappingExposure;
+    if (this.bloom.enabled) this.grade.uniforms.uBloomW.value.set(...this.bloom.weights);
+    else this.grade.uniforms.uBloomW.value.set(0, 0);
     this.grade.uniforms.uLow.value = integrity < 0.25 && this.game?.phase === 'running' ? 1 : 0;
 
     this.grade.uniforms.uWhite.value = this.fx.flash;
@@ -829,6 +913,13 @@ export class World {
         d = Math.atan2(Math.sin(d), Math.cos(d));
         v.yaw += d * Math.min(1, dt * 10);
         A.head.rotation.y = v.yaw;
+      }
+      // Curated models without clips breathe, sway a little and squash on attack.
+      if (A.life && A.head) {
+        const r = Math.max(0, v.recoil), breath = Math.sin(T * 1.8 + t.uid) * 0.025;
+        const wide = 1 + r * 0.1 - breath * 0.5;
+        A.head.scale.set(wide, 1 + breath - r * 0.16, wide);
+        A.head.rotation.z = Math.sin(T * 0.9 + t.uid * 1.3) * 0.02;
       }
       if (A.barrels) A.barrels.rotation.z += dt * (v.recoil > 0 ? 25 : 2);
       if (A.press) A.press.position.y = (A.pressBase ??= A.press.position.y) - Math.max(0, v.recoil) * 0.5;
@@ -926,8 +1017,23 @@ export class World {
       const pop = d.t < 0.16 ? Math.sin((d.t / 0.16) * Math.PI) * 0.3 : 0;
       const shrink = d.t > 0.35 ? Math.max(0.05, 1 - (d.t - 0.35) * 1.6) : 1;
       v.inner.scale.setScalar(v.baseScale * (1 + pop) * shrink);
-      v.inner.rotation.z = Math.min(1.4, d.t * 4);
-      v.group.position.y = -Math.max(0, d.t - 0.3) * 2;
+      const R = v.anim.rigid;
+      if (R?.air) {
+        // Rigid flyers fall instead of sinking: tumble down, then topple where they land;
+        // hovering ghosts and skulls rise and fade without toppling.
+        const P = R.pivot;
+        d.y0 ??= P.position.y;
+        if (R.gait === 'hover') P.position.y = d.y0 + 0.6 * Math.min(1, d.t / 0.9);
+        else {
+          const y = d.y0 - 4.9 * d.t * d.t;
+          P.position.y = Math.max(R.half, y);
+          P.rotation.y += 6 * dt;
+          if (y <= R.half) v.inner.rotation.z = Math.min(1.4, v.inner.rotation.z + dt * 4);
+        }
+      } else {
+        v.inner.rotation.z = Math.min(1.4, d.t * 4);
+        v.group.position.y = -Math.max(0, d.t - 0.3) * 2;
+      }
       if (v.anim.crowd) this._putCrowd(v, 0);
     }
     const finished = this.dying.filter((d) => d.t > 0.9);
@@ -993,7 +1099,9 @@ export class World {
           v.group.position.set(r.pos.x + r.dir.x * lunge, 0, r.pos.z + r.dir.z * lunge);
           v.inner.rotation.x = lunge * 0.4;
           v.phase += dt * 14;
+          v.raid = { k, lunge };
           this._poseCreep(v, dt, dt * 1.6, T, c.uid);
+          v.raid = null;
           if (strike > r.strikes) {
             r.strikes = strike;
             const sx = NEXUS.x - r.dir.x * 0.9, sz = NEXUS.z - r.dir.z * 0.9;
@@ -1049,8 +1157,26 @@ export class World {
     for (const s of A.spin) s.obj.rotation[s.axis || 'y'] += s.speed * dt;
     for (const o of A.orbit) { const a = T * o.speed + o.phase; o.obj.position.set(Math.cos(a) * o.r, o.y, Math.sin(a) * o.r); }
     if (A.flap) { const a = Math.sin(T * 10 + uid) * 0.6; A.flap.l.rotation.z = a; A.flap.r.rotation.z = -a; }
-    if (A.body) A.body.position.y = (A.bodyY ?? 2.6) + Math.sin(T * 3 + uid) * 0.15;
-    v.inner.position.y = A.float ? 0.2 + Math.sin(T * 2 + uid) * 0.15 : Math.abs(Math.sin(v.phase)) * 0.06;
+    const R = A.rigid;
+    if (R) {
+      // Rigid models (no clips) step, flap, buzz or hover through their pivot.
+      let turn = v.yaw - (v.lastYaw ?? v.yaw); turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      v.lastYaw = v.yaw;
+      poseRigid(R, v.phase, T, uid, dt > 0 ? turn / dt : 0, v.raid);
+      v.inner.position.y = 0;
+      if (R.cat === 'boss' && !R.air) {
+        // Bosses stomp: a dust puff on each footfall.
+        const step = Math.floor(rigidStride(R, v.phase) / Math.PI);
+        if (v.step !== undefined && step !== v.step && !v.unseen) {
+          const gp = v.group.position, k = v.baseScale / 2.6;
+          this.fx.puff(gp.x, 0.15, gp.z, 0x8a7a64, Math.round(4 * k), 0.7 * k, 0.7);
+        }
+        v.step = step;
+      }
+    } else {
+      if (A.body) A.body.position.y = (A.bodyY ?? 2.6) + Math.sin(T * 3 + uid) * 0.15;
+      v.inner.position.y = A.float ? 0.2 + Math.sin(T * 2 + uid) * 0.15 : Math.abs(Math.sin(v.phase)) * 0.06;
+    }
     if (A.crowd) this._putCrowd(v, animDt);
   }
 

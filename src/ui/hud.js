@@ -14,12 +14,15 @@ import { AUTO_TRANSMUTE_RARITIES } from '../sim/game.js';
 import { SPECIALS } from '../sim/waves.js';
 import { COLS, ROWS, TILE, GROUND_ROUTE, AIR_ROUTE, PORTAL, MAP_W, MAP_D } from '../sim/map-layout.js';
 import { fmt } from '../world/world.js';
-import { esc, towerIcon, itemIcon } from './util.js';
+import { preloadTowerModel } from '../world/models.js';
+import { esc, towerIcon, itemIcon, pxi, elementIcon } from './util.js';
 import { EndScreen } from './end-screen.js';
 import { Scoreboard } from './scoreboard.js';
 
 const $ = (s) => document.querySelector(s);
-const SIZE_ICON = { mass: '⁂', normal: '☗', air: '🜁', boss: '☠', champion: '♛', challenge: '✪', challengeMass: '✪' };
+const SIZE_GLYPH = { mass: '⁂', normal: '☗', air: '🜁', boss: '☠', champion: '♛', challenge: '✪', challengeMass: '✪' };
+const SIZE_ICON = Object.fromEntries(Object.entries(SIZE_GLYPH).map(([s, g]) => [s, pxi(`size-${s === 'challengeMass' ? 'challenge' : s}`, g)]));
+const GOLD = pxi('res-gold', '◉'), TOMES = pxi('res-tomes', '📘');
 const SIZE_LABEL = { mass: 'Mass', normal: 'Normal', air: 'Air', boss: 'Boss', champion: 'Champion', challenge: 'Challenge', challengeMass: 'Challenge' };
 
 // Attack types that deal >= 1.5x against an armor.
@@ -123,6 +126,8 @@ export class HUD {
   setGame(game) {
     const g = game;
     this.game = game;
+    clearTimeout(this.endTimer); // a new run cancels the previous run's pending end screen
+    this.endPending = null;
     this.scoreboard.toggle(game, false);
     const mods = g.cfg.modifiers.map((m) => MODIFIERS[m].name);
     $('#r-mods').textContent = mods.join(' · ');
@@ -308,26 +313,26 @@ export class HUD {
     const tabs = $('#element-tabs');
     tabs.innerHTML = ELEMENT_IDS.map((e) => {
       const el = ELEMENTS[e];
-      return `<button class="etab ${this.element === e ? 'on' : ''}" data-el="${e}" style="color:${el.css}" data-tip="${el.name} — research level ${g.research[e]}">${el.glyph}<span class="lv">${g.research[e]}</span></button>`;
-    }).join('') + (random ? `<button class="etab ${this.element === 'draft' ? 'on' : ''}" data-el="draft" style="color:#ffcf5a" data-tip="Your drafted towers">🂠<span class="lv">${g.towerStash.length}</span></button>` : '');
+      return `<button class="etab ${this.element === e ? 'on' : ''}" data-el="${e}" style="color:${el.css}" data-tip="${el.name} — research level ${g.research[e]}">${elementIcon(e)}<span class="lv">${g.research[e]}</span></button>`;
+    }).join('') + (random ? `<button class="etab ${this.element === 'draft' ? 'on' : ''}" data-el="draft" style="color:#ffcf5a" data-tip="Your drafted towers">${pxi('ui-draft', '🂠')}<span class="lv">${g.towerStash.length}</span></button>` : '');
     tabs.querySelectorAll('.etab').forEach((b) => b.addEventListener('click', () => { this.element = b.dataset.el; this.audio.click(); this.renderBuild(true); }));
 
     // Header
     const head = $('#element-head');
     if (this.element === 'draft') {
       head.innerHTML = `<div><div class="eh-name" style="color:var(--gold)">Draft</div><div class="eh-lvl">${ECON.rollCount} new towers arrive each wave</div></div>
-        <button class="btn" id="btn-reroll" data-tip="Replace your draft with new random towers.">Reroll · ${ECON.rerollCost} 📘</button>`;
+        <button class="btn" id="btn-reroll" data-tip="Replace your draft with new random towers.">Reroll · ${ECON.rerollCost} ${TOMES}</button>`;
       $('#btn-reroll').addEventListener('click', () => { if (g.command('reroll')) this.audio.research(); });
     } else {
       const el = ELEMENTS[this.element];
       const lv = g.research[this.element];
       const cost = g.researchCost(this.element);
       const maxed = lv >= ECON.maxElementLevel;
-      head.innerHTML = `<div style="color:${el.css}"><div class="eh-name">${el.glyph} ${el.name}</div>
+      head.innerHTML = `<div style="color:${el.css}"><div class="eh-name">${elementIcon(this.element)} ${el.name}</div>
           <div class="lvl-pips">${Array.from({ length: 15 }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>
         <button class="btn ${!maxed && g.tomes >= cost ? 'gold' : ''}" id="btn-research" ${maxed || g.tomes < cost ? 'disabled' : ''}
           data-tip="Research ${el.name}: unlocks higher tiers and rarer ${el.name} towers${random ? ' and makes them appear more often in your draft' : ''}.">
-          ${maxed ? 'Mastered' : `Research · ${cost} 📘`}</button>`;
+          ${maxed ? 'Mastered' : `Research · ${cost} ${TOMES}`}</button>`;
       $('#btn-research').addEventListener('click', () => g.command('research', { el: this.element }));
     }
 
@@ -336,6 +341,7 @@ export class HUD {
     let items;
     if (random) {
       items = this.element === 'draft' ? this.availableTowers() : TOWER_LIST.filter((t) => t.element === this.element && t.tier === 0).map((def) => ({ def, catalog: true }));
+      for (const it of items) preloadTowerModel(it.def);
     } else items = this.availableTowers();
     let html = '';
     let lastRarity = null;
@@ -347,10 +353,10 @@ export class HUD {
       const r = RARITIES[def.rarity];
       const dps = Math.round(((def.damage[0] + def.damage[1]) / 2) / def.cd);
       html += `<div class="tcard ${locked ? 'locked' : ''} ${poor ? 'poor' : ''} ${catalog ? 'locked' : ''} ${this.placing === def.id ? 'active' : ''} ${this.flash?.id === def.id && performance.now() < this.flash.until ? 'flash' : ''}" data-id="${def.id}" data-tt="tower:${def.id}">
-        <div class="ticon" style="border-color:${r.css};color:${el.css}">${towerIcon(def.icon)}<span class="tier">${['I', 'II', 'III', 'IV', 'V', 'VI'][def.tier]}</span></div>
+        <div class="ticon" style="border-color:${r.css};color:${el.css}">${towerIcon(def)}<span class="tier">${['I', 'II', 'III', 'IV', 'V', 'VI'][def.tier]}</span></div>
         <div><div class="tname">${esc(def.name)}${revealsInvisible(def) ? '<span class="reveal" data-tip="Reveals invisible creeps">👁</span>' : ''}${count > 1 ? ` <span style="color:var(--gold)">×${count}</span>` : ''}</div>
           <div class="tmeta"><span style="color:${ATTACK_TYPES[def.attack].css}">${ATTACK_TYPES[def.attack].name}</span> · ${dps} dps · ${def.range.toFixed(1)} rng</div></div>
-        <div class="tcost">${locked ? `<span class="req">Lv ${def.reqLevel}</span>` : catalog ? '<span class="req">catalog</span>' : `${fmt(def.totalCost)} ◉`}${def.tomeCost ? `<small>${def.tomeCost} 📘</small>` : ''}</div>
+        <div class="tcost">${locked ? `<span class="req">Lv ${def.reqLevel}</span>` : catalog ? '<span class="req">catalog</span>' : `${fmt(def.totalCost)} ${GOLD}`}${def.tomeCost ? `<small>${def.tomeCost} ${TOMES}</small>` : ''}</div>
       </div>`;
     }
     if (!items.length) html = `<div class="tmeta" style="padding:12px">No towers drafted yet. New towers arrive each wave.</div>`;
@@ -376,7 +382,7 @@ export class HUD {
     box.classList.remove('hidden');
     box.innerHTML = `<div class="pq-title">✦ Perks to choose <span>${waiting.length}</span></div>
       <div class="pq-list">${waiting.map((t) => `<button class="pq-item" data-uid="${t.uid}" data-tip="Select this tower to pick its perk">
-        <span style="color:${ELEMENTS[t.def.element].css}">${towerIcon(t.def.icon)}</span>
+        <span style="color:${ELEMENTS[t.def.element].css}">${towerIcon(t.def)}</span>
         <b style="color:${RARITIES[t.def.rarity].css}">${esc(t.def.name)}</b><small>Level ${t.level}</small></button>`).join('')}</div>`;
     box.querySelectorAll('.pq-item').forEach((b) => b.addEventListener('click', () => {
       const t = g.towers.get(Number(b.dataset.uid));
@@ -406,7 +412,7 @@ export class HUD {
           <b class="r-${d.rarity}">${esc(d.name)}</b><ul>${describeItem(d).map((l) => `<li>${esc(l)}</li>`).join('')}</ul></button>`;
       }
       const sp = SPOILS[o.type];
-      return `<button class="spoil" data-spoil="${i}"><span class="sp-icon">${sp.icon}</span><span class="sp-tag">Reward</span>
+      return `<button class="spoil" data-spoil="${i}"><span class="sp-icon">${pxi(`spoil-${o.type}`, sp.icon)}</span><span class="sp-tag">Reward</span>
         <b>${sp.name}</b><ul><li>${esc(sp.desc(o.value))}</li></ul></button>`;
     };
     box.innerHTML = `<div class="sp-head"><span class="sp-title">${offer.challenge ? '✪ Challenge Spoils' : '☠ Boss Spoils'}</span>
@@ -455,7 +461,7 @@ export class HUD {
         const reveal = d.abilities.find((a) => a.type === 'reveal');
         const note = g.cfg.mode === 'random' ? (locked ? 'not in draft' : 'in your draft') : locked ? `needs ${el.name} Lv ${d.reqLevel}` : `${d.totalCost} gold`;
         return `<button class="al-tower ${locked ? 'locked' : ''}" data-fam="${d.family}" data-tt="tower:${d.id}">
-          <span style="color:${el.css}">${towerIcon(d.icon)}</span><span><b>${esc(d.name)}</b><small>${RARITIES[d.rarity].name} ${el.name} · sees ${reveal.radius.toFixed(1)} · ${note}</small></span></button>`;
+          <span style="color:${el.css}">${towerIcon(d)}</span><span><b>${esc(d.name)}</b><small>${RARITIES[d.rarity].name} ${el.name} · sees ${reveal.radius.toFixed(1)} · ${note}</small></span></button>`;
       }).join('')}</div>`;
     box.querySelector('.al-close').addEventListener('click', () => { this.alertDismissed = threat.level; box.classList.add('hidden'); });
     box.querySelectorAll('.al-tower').forEach((b) => b.addEventListener('click', () => this.guideToFamily(b.dataset.fam)));
@@ -626,7 +632,7 @@ export class HUD {
     const prios = [['first', 'First'], ['last', 'Last'], ['strong', 'Strong'], ['weak', 'Weak']];
     const oil = Object.keys(t.oil).length ? `<div class="abil" style="color:#ffcf8a">${describeMods(t.oil).map((x) => `<div>Oil: ${x}</div>`).join('')}</div>` : '';
     box.innerHTML = `
-      <div class="sel-portrait" style="border-color:${r.css};color:${el.css}">${towerIcon(d.icon, 'big')}</div>
+      <div class="sel-portrait" style="border-color:${r.css};color:${el.css}">${towerIcon(d, 'big')}</div>
       <div>
         <div class="sel-title"><h2 style="color:${r.css}">${esc(d.name)}</h2>
           <span class="sub">${r.name} ${el.name} · Tier ${d.tier + 1}/${d.tierCount} · Level ${t.level}${t.level >= TOWER_MAX_LEVEL ? ' (max)' : ''}</span></div>
@@ -641,30 +647,31 @@ export class HUD {
           <div><span>Crit</span><b>${Math.round(s.crit * 100)}% ×${s.critMult.toFixed(1)}</b></div>
           <div><span>Kills</span><b>${t.kills}</b></div>
           <div><span>Dealt</span><b>${fmt(t.damageDealt)}</b></div>
+          ${this._extraStats(s)}
         </div>
         <div class="abil">${[...describeTowerMods(d), ...d.abilities.map(describeAbility)].map((l) => `<div>${esc(l)}</div>`).join('')}
           ${d.pending.length ? `<div class="pending" data-tip="This ability exists in the original YouTD and will be ported in a later batch.">Not yet ported: ${esc(d.pending.join(', '))}</div>` : ''}</div>${oil}
         ${t.perkOffer ? `<div class="perk-offer"><div class="po-title">Level ${PERK_LEVELS[t.perks.length]} perk: choose one</div>
-          <div class="po-list">${t.perkOffer.map((id) => `<button class="perk" data-perk="${id}"><span>${PERKS[id].icon}</span><b>${PERKS[id].name}</b><small>${PERKS[id].desc}</small></button>`).join('')}</div></div>` : ''}
-        ${t.perks.length ? `<div class="perks">${t.perks.map((id) => `<span data-tip="${esc(PERKS[id].desc)}">${PERKS[id].icon} ${PERKS[id].name}</span>`).join('')}
+          <div class="po-list">${t.perkOffer.map((id) => `<button class="perk" data-perk="${id}"><span>${pxi(`perk-${id}`, PERKS[id].icon)}</span><b>${PERKS[id].name}</b><small>${PERKS[id].desc}</small></button>`).join('')}</div></div>` : ''}
+        ${t.perks.length ? `<div class="perks">${t.perks.map((id) => `<span data-tip="${esc(PERKS[id].desc)}">${pxi(`perk-${id}`, PERKS[id].icon)} ${PERKS[id].name}</span>`).join('')}
           ${PERK_LEVELS.filter((l) => l > t.level).slice(0, 1).map((l) => `<em>next perk at level ${l}</em>`).join('')}</div>` : t.perkOffer ? '' : `<div class="perks"><em>First perk at level ${PERK_LEVELS[0]}</em></div>`}
         ${t.buffs.length ? `<div class="buffs">${t.buffs.map((b) => `<span data-tip="${esc(describeMods(b.mods).join(', '))}">${esc(b.label || b.key)} ${Math.ceil(b.t)}s</span>`).join('')}</div>` : ''}
         <div class="sel-bottom">
           <div class="islots">${t.items.map((it, i) => i >= g.itemSlots() && !it
-            ? `<div class="slot empty locked" data-tip="Unlocks at wave ${g.slotUnlockWave(i)} for every tower.">🔒</div>`
+            ? `<div class="slot empty locked" data-tip="Unlocks at wave ${g.slotUnlockWave(i)} for every tower.">${pxi('ui-lock', '🔒')}</div>`
             : it
             ? `<div class="slot r-${ITEMS[it.id].rarity}" data-slot="${i}" data-tt="item:${it.id}:${it.uid}">${itemIcon(ITEMS[it.id])}</div>`
             : `<div class="slot empty" data-slot="${i}" data-tip="Empty item slot. Click an item in your stash, or drag one here."></div>`).join('')}</div>
           ${t.actives.length || itemActs.length ? `<div class="actives">${t.actives.map((a, i) => `<button class="act ${a.auto ? 'auto' : ''} ${t.mana < a.def.mana ? 'nomana' : ''}" data-act="${i}"
               data-tip="${esc(`${a.def.name} — ${a.def.desc} (${a.def.mana} mana, ${a.def.cd}s cooldown). Click to cast [${'FG'[i]}], right-click to toggle autocast.`)}">
-              ${a.def.icon}<span class="key">${'FG'[i]}</span><span class="mana">${a.def.mana}</span>
+              ${pxi(`skill-${a.def.id}`, a.def.icon)}<span class="key">${'FG'[i]}</span><span class="mana">${a.def.mana}</span>
               <span class="cdsweep" style="--cd:${a.cd > 0 ? (a.cd / a.def.cd) * 360 : 0}deg"></span></button>`).join('')}${itemActs.map((a, i) => `<button class="act item-act r-${ITEMS[a.item.id].rarity} ${a.auto ? 'auto' : ''}" data-iact="${i}"
               data-tip="${esc(`${ITEMS[a.item.id].name}: ${describeSkill(a.proc)}`)}">
-              ${a.proc.icon || itemIcon(ITEMS[a.item.id])}${a.item.state?.charges != null ? `<span class="mana">${a.item.state.charges}</span>` : ''}
+              ${a.proc.pxi ? pxi(a.proc.pxi, a.proc.icon) : a.proc.icon || itemIcon(ITEMS[a.item.id])}${a.item.state?.charges != null ? `<span class="mana">${a.item.state.charges}</span>` : ''}
               <span class="cdsweep" style="--cd:${a.cd > 0 && a.proc.icd > 1 ? (a.cd / a.proc.icd) * 360 : 0}deg"></span></button>`).join('')}</div>` : ''}
           <div class="prio">${prios.map(([k, n]) => `<button data-prio="${k}" class="${t.priority === k ? 'on' : ''}" data-tip="Target the ${n.toLowerCase()} creep in range">${n}</button>`).join('')}</div>
           <div class="sel-actions">
-            ${next ? `<button class="btn ${upErr ? '' : 'gold'}" id="btn-upgrade" ${upErr ? 'disabled' : ''} data-tt="tower:${next.id}">Upgrade [U] · ${fmt(next.cost)} ◉${next.tomeCost ? ` ${next.tomeCost} 📘` : ''}</button>` : ''}
+            ${next ? `<button class="btn ${upErr ? '' : 'gold'}" id="btn-upgrade" ${upErr ? 'disabled' : ''} data-tt="tower:${next.id}">Upgrade [U] · ${fmt(next.cost)} ${GOLD}${next.tomeCost ? ` ${next.tomeCost} ${TOMES}` : ''}</button>` : ''}
             ${t.level < TOWER_MAX_LEVEL && g.trainLocked() ? `<button class="btn" id="btn-train" disabled data-tip="Training unlocks at wave ${g.trainUnlockWave()}. Until then, towers level from kills.">Train · wave ${g.trainUnlockWave()}</button>` : ''}
             ${t.level < TOWER_MAX_LEVEL && !g.trainLocked() ? `<button class="btn" id="btn-train" ${g.gold < g.trainCost(t) ? 'disabled' : ''} data-tip="Spend gold to train this tower: +${Math.round(ECON.trainXpPct * 100)}% of a level's experience. The cost rises with level. [T]">Train · ${fmt(g.trainCost(t))}</button>` : ''}
             ${t.level < TOWER_MAX_LEVEL && !g.trainLocked() ? `<button class="btn" id="btn-train-max" ${g.gold < g.trainCost(t) ? 'disabled' : ''} data-tip="Train repeatedly with the gold you have, up to level ${TOWER_MAX_LEVEL}. [Shift+T]">Train Max</button>` : ''}
@@ -701,6 +708,29 @@ export class HUD {
     $('#btn-train')?.addEventListener('click', () => this.trainSelected());
     $('#btn-train-max')?.addEventListener('click', () => this.trainSelected(true));
     box.querySelectorAll('[data-perk]').forEach((b) => b.addEventListener('click', () => { g.command('perk', { tower: t.uid, perk: b.dataset.perk }); this.audio.upgrade(); }));
+  }
+
+  // Stats that perks, items and buffs change but most towers leave at their neutral
+  // value; a cell appears only once something moves it.
+  _extraStats(s) {
+    const pct = (v) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
+    const cells = [
+      ['Multicrit', s.multicrit > 1, `×${s.multicrit}`, 'Crits per attack can stack up to this many times.'],
+      ['Targets', s.targets > 1, s.targets, 'Creeps hit per attack.'],
+      ['Spell', s.spell, pct(s.spell), `Spell damage. Spell crit ${Math.round(s.spellCrit * 100)}%.`],
+      ['Trigger', s.trigger, pct(s.trigger), 'Chance bonus for every proc.'],
+      ['Recharge', s.cdr, pct(s.cdr), 'Abilities recharge faster.'],
+      ['Mana reg', s.manaRegen, pct(s.manaRegen), 'Mana regeneration.'],
+      ['Buff dur', s.buffDur, pct(s.buffDur), 'Buffs from this tower last longer.'],
+      ['Bounty', s.bounty, pct(s.bounty), 'Gold from kills.'],
+      ['Item find', s.itemFind, pct(s.itemFind), 'Item drop chance.'],
+      ['XP', s.xp, pct(s.xp), 'Experience gained.'],
+      ['vs Boss', s.vsBoss, pct(s.vsBoss), 'Damage against bosses.'],
+      ['vs Champ', s.vsChampion, pct(s.vsChampion), 'Damage against champions.'],
+      ['vs Mass', s.vsMass, pct(s.vsMass), 'Damage against mass waves.'],
+      ['vs Air', s.vsAir, pct(s.vsAir), 'Damage against air creeps.'],
+    ];
+    return cells.filter(([, show]) => show).map(([n, , v, tip]) => `<div data-tip="${esc(tip)}"><span>${n}</span><b>${v}</b></div>`).join('');
   }
 
   _renderCreep(box, c) {
@@ -761,8 +791,8 @@ export class HUD {
       const bad = Object.entries(DAMAGE_MATRIX[d.attack]).filter(([, v]) => v <= 0.6).map(([a]) => ARMOR_TYPES[a].name);
       const dps = ((d.damage[0] + d.damage[1]) / 2) / d.cd;
       const req = g && g.research[d.element] < d.reqLevel ? `<div class="bad">Requires ${el.name} research level ${d.reqLevel}</div>` : '';
-      return `<h4 style="color:${r.css};display:flex;align-items:center;gap:6px"><span style="color:${el.css}">${towerIcon(d.icon)}</span>${esc(d.name)}</h4>
-        <div class="tt-sub"><span style="color:${el.css}">${el.glyph} ${el.name}</span> · ${r.name} · Tier ${d.tier + 1} of ${d.tierCount} · ${d.slots} item slots</div>
+      return `<h4 style="color:${r.css};display:flex;align-items:center;gap:6px"><span style="color:${el.css}">${towerIcon(d)}</span>${esc(d.name)}</h4>
+        <div class="tt-sub"><span style="color:${el.css}">${elementIcon(d.element)} ${el.name}</span> · ${r.name} · Tier ${d.tier + 1} of ${d.tierCount} · ${d.slots} item slots</div>
         <div class="tt-grid">
           <span>Attack</span><b style="color:${at.css}">${at.name}</b>
           <span>Damage</span><b>${d.damage[0]}–${d.damage[1]} every ${d.cd}s (${Math.round(dps)} dps)</b>
@@ -773,7 +803,7 @@ export class HUD {
         </div>
         ${d.abilities.length || d.levelMods.length ? `<div style="margin-top:6px">${[...describeTowerMods(d), ...d.abilities.map(describeAbility)].map((l) => `<div>◆ ${esc(l)}</div>`).join('')}</div>` : ''}
         ${d.pending.length ? `<div class="bad" style="margin-top:4px">Not yet ported: ${esc(d.pending.join(', '))}</div>` : ''}
-        ${(d.actives || []).map((a) => `<div style="margin-top:4px;color:#9fd0ff">${a.icon} <b>${esc(a.name)}</b> (active, ${a.mana} mana, ${a.cd}s): ${esc(a.desc)}</div>`).join('')}
+        ${(d.actives || []).map((a) => `<div style="margin-top:4px;color:#9fd0ff">${pxi(`skill-${a.id}`, a.icon)} <b>${esc(a.name)}</b> (active, ${a.mana} mana, ${a.cd}s): ${esc(a.desc)}</div>`).join('')}
         ${req}<div class="tt-lore">Original YouTD tower by ${esc(d.author)}.</div>`;
     }
     if (kind === 'item') {
@@ -814,12 +844,25 @@ export class HUD {
 
   // ---------------------------------------------------------------- end screen
 
-  showEnd(sum, result, profile, verify = null) {
+  // delay (ms) holds the screen back; status updates that arrive meanwhile are kept.
+  showEnd(sum, result, profile, verify = null, delay = 0) {
+    clearTimeout(this.endTimer);
+    if (delay > 0) {
+      this.endPending = { sum, result, profile, verify };
+      this.endTimer = setTimeout(() => {
+        const p = this.endPending;
+        this.endPending = null;
+        if (p) this.showEnd(p.sum, p.result, p.profile, p.verify);
+      }, delay);
+      return;
+    }
+    this.endPending = null;
     (this.endScreen ||= new EndScreen()).show(sum, result, profile, verify);
   }
 
   // Updates the online verification line of the end screen, if it is open.
   setRunVerify(status) {
+    if (this.endPending) { this.endPending.verify = status; return; }
     const end = this.endScreen;
     if (!end || $('#endscreen').classList.contains('hidden')) return;
     end.verify = status;

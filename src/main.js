@@ -10,7 +10,7 @@ import { ICON_CREDITS } from './data/icon-map.js';
 import { MODEL_LIBRARY, MESHY_TOWER_MODELS } from './data/model-library.js';
 import { ACHIEVEMENT_BY_ID, UNLOCKS } from './data/achievements.js';
 import { unlockedSet } from './meta/achievements.js';
-import { esc } from './ui/util.js';
+import { esc, pxi } from './ui/util.js';
 import { Hall } from './ui/hall.js';
 import { MUSIC_TRACKS } from './data/music-tracks.js';
 import { loadProfile, recordRun, recordKey, newRunState, applyRun } from './meta/profile.js';
@@ -90,7 +90,7 @@ function renderMods() {
     const src = ACHIEVEMENT_BY_ID[UNLOCKS.modifiers[m.id].from];
     const tip = open ? m.desc : `Locked. Earn "${src.name}" to unlock: ${src.desc}`;
     return `<button class="choice mod ${active.includes(m.id) ? 'on' : ''} ${open ? '' : 'locked'}" data-v="${m.id}" data-tip="${esc(tip)}">
-      <b>${esc(m.name)}</b><small>${open ? `+${Math.round(m.score * 100)}% score` : `🔒 ${esc(src.name)}`}</small></button>`;
+      <b>${esc(m.name)}</b><small>${open ? `+${Math.round(m.score * 100)}% score` : `${pxi('ui-lock', '🔒')} ${esc(src.name)}`}</small></button>`;
   }).join('');
   box.querySelectorAll('.choice').forEach((b) => b.addEventListener('click', () => {
     if (b.classList.contains('locked')) return;
@@ -191,9 +191,16 @@ online.config().then(({ contact }) => {
     <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a> (background removed, recolored), by `
     + Object.entries(byAuthor).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<b>${a}</b> (${n})`).join(', ')
     + `. Each icon's source is listed in <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/icon-credits.md" target="_blank" rel="noopener">docs/icon-credits.md</a>.`
+    + `<br><br>Pixel-art tower and item icons from the <a href="https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m" target="_blank" rel="noopener">Pixel Art Atlas</a> by Angais
+    (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>; AI-generated sprites, outlined and upscaled), listed in
+    <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/pixel-icon-credits.md" target="_blank" rel="noopener">docs/pixel-icon-credits.md</a>.`
     + `<br><br>Tower and creep models from <a href="https://poly.pizza" target="_blank" rel="noopener">Poly Pizza</a> (CC0 and CC BY; compressed, otherwise unchanged)${Object.keys(MESHY_TOWER_MODELS).length ? ' and generated with <a href="https://www.meshy.ai" target="_blank" rel="noopener">Meshy</a>' : ''}, by `
     + Object.entries(modelAuthors).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<b>${a}</b> (${n})`).join(', ')
     + `. Each model's title, author and licence are listed in <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/model-credits.md" target="_blank" rel="noopener">docs/model-credits.md</a>.`
+    + `<br><br>AI tower and creep models and the tower icons were made for this game: concept art generated with an OpenAI image model, turned into 3D with
+    <a href="https://github.com/microsoft/TRELLIS" target="_blank" rel="noopener">TRELLIS</a> (MIT licence, Microsoft); see
+    <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/ai-model-credits.md" target="_blank" rel="noopener">docs/ai-model-credits.md</a> and
+    <a href="https://github.com/trungtnm/youtd-3js/blob/main/docs/ai-creep-credits.md" target="_blank" rel="noopener">docs/ai-creep-credits.md</a>.`
     + `<br><br>Music: ${MUSIC_TRACKS.map((t) => `"<a href="${t.source}" target="_blank" rel="noopener">${t.title}</a>" by ${t.artist}`).join(', ')}
     (incompetech.com), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; re-encoded to 128 kbps.
     Sound effects are synthesised in-game with Web Audio.<br><br>Lightning bolts, the meteor's burning rock, its molten ground cracks and the erupting ice crystals are adapted from
@@ -260,7 +267,8 @@ async function startGame(weekly = false) {
   paused = false;
   runState = newRunState();
   tickBudget = 0;
-  game.on('victory', () => { audio.victory(); endRun(); });
+  // A win holds the end screen back so the fireworks over the crystal can be seen.
+  game.on('victory', () => { audio.victory(); endRun(2500); });
   game.on('defeat', () => { audio.defeat(); endRun(); });
   $('#menu').classList.add('hidden');
   $('#endscreen').classList.add('hidden');
@@ -288,19 +296,20 @@ $('#btn-again').addEventListener('click', () => { $('#endscreen').classList.add(
 // Records the finished run (once per game; God mode is skipped) and shows the summary.
 // An online run is uploaded for the server to verify; the end screen previews its
 // result on a copy of the account profile with the same rules the server applies.
-function endRun() {
+// The run is recorded and uploaded at once; `delay` (ms) only holds back the end screen.
+function endRun(delay = 0) {
   const sum = game.summary();
   if (runTicket) {
     const profile = structuredClone(activeProfile());
     const result = { ...applyRun(profile, sum, runState), saved: true };
-    hud.showEnd(sum, result, profile, 'uploading');
+    hud.showEnd(sum, result, profile, 'uploading', delay);
     const claim = { outcome: sum.outcome, level: sum.level, wavesCleared: sum.wavesCleared, score: sum.score, kills: sum.kills, time: sum.time };
     online.submitRun({ ...runTicket, log: game.exportLog(SIM_BUILD), claim }).catch(() => hud.setRunVerify('waiting'));
     return;
   }
   const result = recordRun(sum, runState);
   if (result) applyCrest(result.profile);
-  hud.showEnd(sum, result, result?.profile || loadProfile().profile, online.user && !sum.cfg.god ? 'local' : null);
+  hud.showEnd(sum, result, result?.profile || loadProfile().profile, online.user && !sum.cfg.god ? 'local' : null, delay);
 }
 
 $('#btn-endless').addEventListener('click', () => {

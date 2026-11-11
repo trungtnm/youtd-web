@@ -6,7 +6,8 @@
 //   MAP=sky TOWERS=25 CREEPS=150 QUALITY=low,medium,high THROTTLE=1 DPR=2 npm run bench
 //
 // THROTTLE slows the page's CPU (4 approximates a mid-range laptop). The numbers are
-// CPU submission time; GPU time is not measured.
+// CPU submission time unless FINISH=1, which waits for the GPU at the end of each
+// frame (gl.finish) so renderMs and frameMs include GPU work.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,13 +22,14 @@ const QUALITIES = (env.QUALITY || 'high,medium,low').split(',');
 const THROTTLE = Number(env.THROTTLE || 1);
 const DPR = Number(env.DPR || 2);
 const SECONDS = Number(env.SECONDS || 4);
+const FINISH = env.FINISH === '1';
 const CHROME = env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PORT = 9300 + Math.floor(Math.random() * 500);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const profileDir = mkdtempSync(join(tmpdir(), 'youtd-bench-'));
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profileDir}`,
-  '--window-size=1920,1080', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+  '--window-size=1920,1080', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-privileged-webgl-extensions', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const quit = (code) => { chrome.kill(); try { rmSync(profileDir, { recursive: true, force: true }); } catch { /* best effort */ } process.exit(code); };
 // Never leave a headless Chrome behind when a step throws.
 process.on('uncaughtException', (e) => { console.error(e.message); quit(1); });
@@ -76,14 +78,22 @@ const towers = await ev(`(async () => {
     if (isBuildable(c, r) && g.build(fams[fi++ % fams.length].tiers[0], c, r)) n++;
   }
   // Timers around each part of the frame; renderer.info summed across all passes.
-  const P = window.__bench = { sim: 0, render: 0, composer: 0, hud: 0, frames: 0, calls: 0, tris: 0, creeps: 0 };
+  const P = window.__bench = { sim: 0, render: 0, composer: 0, hud: 0, frames: 0, calls: 0, tris: 0, creeps: 0, frame: 0, last: 0 };
   const wrap = (obj, key, bucket) => { const f = obj[key].bind(obj); obj[key] = (...a) => { const t = performance.now(); const r = f(...a); P[bucket] += performance.now() - t; return r; }; };
-  wrap(g, 'update', 'sim'); wrap(world.composer, 'render', 'composer'); wrap(hud, 'update', 'hud');
+  wrap(g, 'step', 'sim'); wrap(world.composer, 'render', 'composer'); wrap(hud, 'update', 'hud');
   world.renderer.info.autoReset = false;
-  const render = world.render.bind(world);
+  // GPU time per frame from timer queries, when the driver exposes them.
+  const gl = world.renderer.getContext(), tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'), queries = [];
+  P.gpu = 0; P.gpuN = 0;
+  const pollGpu = () => { while (tq && queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) { const q = queries.shift(); if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) { P.gpu += gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; P.gpuN++; } gl.deleteQuery(q); } };
+  const render0 = world.render.bind(world);
+  const render = (...a) => { pollGpu(); if (!tq) return render0(...a); const q = gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, q); const r = render0(...a); gl.endQuery(tq.TIME_ELAPSED_EXT); queries.push(q); return r; };
   world.render = (...a) => {
     world.renderer.info.reset();
-    const t = performance.now(); const r = render(...a); P.render += performance.now() - t;
+    const t = performance.now(); const r = render(...a);
+    if (${FINISH}) world.renderer.getContext().finish();
+    P.render += performance.now() - t;
+    if (P.last) P.frame += t - P.last; P.last = t;
     P.frames++; P.calls += world.renderer.info.render.calls; P.tris += world.renderer.info.render.triangles; P.creeps += g.creeps.length;
     return r;
   };
@@ -107,14 +117,40 @@ const rows = [];
 for (const q of QUALITIES) {
   // Older builds without presets (for baseline runs) just measure their fixed look.
   await ev(`window.__youtd.world.setQuality?.(${JSON.stringify(q)})`);
+  if (env.PRE) await ev(env.PRE); // experiment hook, e.g. PRE="window.__youtd.world.bloom.enabled=false"
   await sleep(1500); // shader recompiles after a shadow change
-  await ev(`Object.assign(window.__bench, { sim: 0, render: 0, composer: 0, hud: 0, frames: 0, calls: 0, tris: 0, creeps: 0, t0: performance.now() })`);
+  await ev(`Object.assign(window.__bench, { sim: 0, render: 0, composer: 0, hud: 0, frames: 0, calls: 0, tris: 0, creeps: 0, frame: 0, last: 0, t0: performance.now() })`);
   await sleep(SECONDS * 1000);
   rows.push({ quality: q, ...await ev(`(() => {
     const P = window.__bench, n = Math.max(1, P.frames), r = (x) => Math.round(x * 100) / 100;
     return { fps: r(P.frames / ((performance.now() - P.t0) / 1000)), creeps: Math.round(P.creeps / n), simMs: r(P.sim / n),
-      renderMs: r(P.render / n), composerMs: r(P.composer / n), hudMs: r(P.hud / n), calls: Math.round(P.calls / n), tris: Math.round(P.tris / n) };
+      frameMs: r(P.frame / Math.max(1, n - 1)), renderMs: r(P.render / n), composerMs: r(P.composer / n), hudMs: r(P.hud / n), calls: Math.round(P.calls / n), tris: Math.round(P.tris / n) };
   })()`) });
 }
 console.table(rows);
+
+// A/B mode: AB_ON / AB_OFF are JS snippets that switch a change on and off. The two
+// states alternate in 1 s windows (AB_ROUNDS pairs) in the same page, so machine load
+// drifts out of the comparison. Prints the mean frame cost of each state.
+if (env.AB_ON && env.AB_OFF) {
+  const take = async () => {
+    await ev(`Object.assign(window.__bench, { sim: 0, render: 0, composer: 0, hud: 0, frames: 0, calls: 0, tris: 0, creeps: 0, frame: 0, last: 0, gpu: 0, gpuN: 0, t0: performance.now() })`);
+    await sleep(1000);
+    return ev(`(() => { const P = window.__bench, n = Math.max(1, P.frames); return { render: P.render / n, composer: P.composer / n, sim: P.sim / n, tris: P.tris / n, gpu: P.gpu / Math.max(1, P.gpuN) }; })()`);
+  };
+  const sum = { on: [], off: [] };
+  for (let i = 0; i < Number(env.AB_ROUNDS || 8); i++) {
+    for (const k of i % 2 ? ['off', 'on'] : ['on', 'off']) {
+      await ev(k === 'on' ? env.AB_ON : env.AB_OFF);
+      await sleep(400);
+      sum[k].push(await take());
+    }
+  }
+  const mean = (a, f) => a.reduce((x, y) => x + y[f], 0) / a.length;
+  for (const k of ['off', 'on']) console.log(`${k.padEnd(3)} gpuMs ${mean(sum[k], 'gpu').toFixed(2)}  renderMs ${mean(sum[k], 'render').toFixed(2)}  composerMs ${mean(sum[k], 'composer').toFixed(2)}  simMs ${mean(sum[k], 'sim').toFixed(2)}  tris ${Math.round(mean(sum[k], 'tris'))}`);
+  const d = 1 - mean(sum.on, 'render') / mean(sum.off, 'render');
+  console.log(`render time ${d >= 0 ? 'saved' : 'added'}: ${(Math.abs(d) * 100).toFixed(1)} %`);
+  const g = 1 - mean(sum.on, 'gpu') / Math.max(1e-9, mean(sum.off, 'gpu'));
+  console.log(`GPU time ${g >= 0 ? 'saved' : 'added'}: ${(Math.abs(g) * 100).toFixed(1)} %`);
+}
 quit(0);

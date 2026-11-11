@@ -6,7 +6,7 @@
 import { RARITIES } from './constants.js';
 import { YT_TOWERS } from './youtd/generated.js';
 import { mapMods, describeLevelMods } from './youtd/mods.js';
-import { TOWER_ICON_MAP, iconUrl } from './icon-map.js';
+import { TOWER_ICON_MAP, iconUrl, towerPixelIcon } from './icon-map.js';
 import { TOWER_MODEL_MAP } from './model-map.js';
 import { MESHY_TOWER_MODELS } from './model-library.js';
 import { describeSkill, describeStatMod } from './tower-skills.js';
@@ -80,7 +80,7 @@ for (const [famNum, rows] of byFamily) {
       canAttack: row.attackEnabled,
       targets: row.target.includes('SIZE_AIR') ? 'air' : row.target.includes('SIZE_') ? 'ground' : 'all',
       projectile: row.lightning ? 'lightning' : PROJECTILES[row.element], arc: row.arc >= 0.3,
-      model: pickBy(MODELS[row.element], famNum), glb, icon: iconUrl(TOWER_ICON_MAP[head.name]),
+      model: pickBy(MODELS[row.element], famNum), glb, icon: iconUrl(TOWER_ICON_MAP[head.name]), pixel: towerPixelIcon(head.name),
       lore: `${RARITIES[row.rarity].name} ${row.element} tower by ${row.author}.`,
     };
     FAMILIES[fid].tiers.push(id);

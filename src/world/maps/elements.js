@@ -8,7 +8,7 @@ import { mat, glow } from '../models.js';
 import { ELEMENTS, ELEMENT_IDS } from '../../data/constants.js';
 import {
   fbm, HALF_X, HALF_Z, distToRoute, outside, onEntryRoad, clearOfRoad as clearOf, nearTileCentre, mk, instanced,
-  buildPathRibbon, buildAirLane, riftMaterial, GROUND_ROUTE, BLOCKED_TILES, SPAWN, PORTAL, PORTAL_DIR, NEXUS, tileToWorld,
+  buildPathRibbon, buildAirLane, riftMaterial, GROUND_ROUTE, BLOCKED_TILES, SPAWN, PORTAL, PORTAL_DIR, NEXUS, tileToWorld, roadStripGeometry, STONE_CELLS,
 } from './shared.js';
 
 const ROAD_HALF = 1.25;
@@ -302,6 +302,7 @@ function buildRoad() {
         uniform vec2 uA[${NS}]; uniform vec2 uB[${NS}]; uniform float uS[${NS}]; uniform float uHalf; uniform vec2 uSpawn; uniform float uEdgeX;
         uniform float uBounds[8]; uniform float uTime;
         uniform vec3 uStA[7]; uniform vec3 uStB[7]; uniform vec3 uMor[7]; uniform vec3 uGlo[7]; uniform float uGrid[7]; uniform float uRgh[7]; uniform float uMtl[7];
+        ${STONE_CELLS}
         vec2 rh2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 roadGlow = vec3(0.0); float roadRough = 0.9; float roadMetal = 0.0;
@@ -326,8 +327,8 @@ function buildRoad() {
           // Flagstones: jittered cells, mortar where the two nearest centres are about equally far.
           vec2 q = p * 1.15; vec2 cell = floor(q); vec2 f = fract(q);
           float d1 = 8.0, d2 = 8.0; vec2 id = vec2(0.0);
-          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-            vec2 g = vec2(float(x), float(y)); vec2 o = rh2(cell + g) * 0.8 + 0.1;
+          for (int y = STONE_LO; y <= 1; y++) for (int x = STONE_LO; x <= 1; x++) {
+            vec2 g = STONE_BASE + vec2(float(x), float(y)); vec2 o = rh2(cell + g) * 0.8 + 0.1;
             float dd = length(g + o - f);
             if (dd < d1) { d2 = d1; d1 = dd; id = cell + g; } else if (dd < d2) d2 = dd;
           }
@@ -354,9 +355,8 @@ function buildRoad() {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = roadMetal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += roadGlow;');
   };
-  const geo = new THREE.PlaneGeometry(HALF_X * 2 + 40, HALF_Z * 2 + 4);
-  geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(geo, material);
+  // The ragged border reaches about 0.18 past the half width.
+  const m = new THREE.Mesh(roadStripGeometry(ROAD_HALF + 0.3), material);
   m.position.y = 0.02;
   m.receiveShadow = true;
   return { mesh: m, uniforms };
@@ -1203,7 +1203,7 @@ export default {
     const mist = buildMist();
     return {
       objects: [terrain, road, sky, ribbon, airLane, lava, decor.group, gate, nexus, motes, smoke, mist],
-      terrainU, roadU, sky, ribbon, lava, gate, nexus, motes, smoke, mist,
+      road, terrainU, roadU, sky, ribbon, lava, gate, nexus, motes, smoke, mist,
       rocks: decor.rocks, bolts: decor.bolts, gears: decor.gears, astral: decor.astral, lights: decor.lights,
     };
   },

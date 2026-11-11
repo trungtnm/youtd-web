@@ -10,3 +10,6 @@ backups/
 .claude/
 .data/
 plans/
+
+# Trial models previewed in the dev gallery, not shipped
+public/models/trial/

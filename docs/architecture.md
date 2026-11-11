@@ -138,7 +138,10 @@ factor of `0.35 + 0.13 * level` (plus `0.05` per level above 20, up to the cap o
 - `youtd/tower-ports.js`: hand-ported tower behaviors.
 - `tower-perks.js`, `boss-spoils.js`, `tower-skills.js` (effect descriptions),
   `music-tracks.js`, `icon-map.js` (curated game-icons.net icon per tower family
-  and item, imported by `npm run import:icons`), `model-map.js` (curated Poly
+  and item, imported by `npm run import:icons`), `pixel-icon-map.js` (curated
+  Pixel Art Atlas sprite per tower family and item; `npm run import:pixel-icons`
+  builds `public/icons/pixel/atlas.png`, the generated cell table
+  `pixel-icons.js` and the interface icon classes in `src/pixel-icons.css`), `model-map.js` (curated Poly
   Pizza model per tower family, imported by `npm run import:models`).
 - `achievements.js`: the achievement catalog (each with `test`, `counter` or
   `collect` over a run summary) and the `UNLOCKS` catalog of titles, modifiers
@@ -163,22 +166,30 @@ factor of `0.35 + 0.13 * level` (plus `0.05` per level above 20, up to the cap o
 
 ## World (`src/world/`)
 
-- `world.js`: renderer, EffectComposer with reduced-resolution bloom, SMAA on
-  low-DPI screens only, RTS camera with velocity-based panning and grab-pan,
+- `world.js`: renderer, EffectComposer (scene, bloom, grade, SMAA on low-DPI
+  screens only). Bloom is `lite-bloom.js`: two small blur levels whose textures the
+  grade pass adds back while it also tone-maps and converts to sRGB, so the chain
+  has no separate bloom blend or output pass (full-screen passes are the main GPU
+  cost on tile-based GPUs). Adaptive resolution (`_adaptResolution`) steps the
+  pixel ratio down by 0.125 (to 1 at most) when frames stay under about 54 fps and
+  back up to the preset cap with headroom. RTS camera with velocity-based panning and grab-pan,
   picking, per-frame sync of towers, creeps and projectiles. `QUALITY` presets
   (Settings, Graphics quality) set the pixel-ratio cap (1 / 1.25 / 1.5), the bloom
   buffer scale, whether creeps cast shadow-map shadows (High only; Low and
   Medium draw blob shadows instead) and how often the shadow map is redrawn
   (`shadowEvery`: every 2nd / 3rd / 4th frame on High / Medium / Low; towers and
-  props stand still, so only moving parts show the lag). `World.setQuality(name)`
-  applies one live. The nexus glow reads portal integrity clamped to 0..1.
+  props stand still, so only moving parts show the lag). Low also hides the maps'
+  full-screen haze sheets (`env.haze`: the dusk ground fog and the other maps'
+  mist) and draws the flagstone road with its lite material (`liteRoad`, see
+  `maps/`). `World.setQuality(name)` applies one live. The nexus glow reads portal integrity clamped to 0..1.
 - `creep-crowd.js`: draws every creep that uses a curated model. Each model's move
   clip is baked once (when the model loads) into half-float vertex textures, and
   all creeps of that model draw as one `InstancedMesh` per material whose shader
   blends the two baked frames around each creep's clip time. A creep keeps an
   empty anchor in its transform tree, so knockback, squash, yaw, flight bob and the
   death topple still drive it; the crowd copies the anchor's world matrix each
-  frame. Hit flash is a per-instance value, unseen creeps draw through an additive
+  frame. A model without clips (the AI creeps) bakes to one frame and moves
+  through its rigid pivot, the anchor's parent. Hit flash is a per-instance value, unseen creeps draw through an additive
   ghost layer and gilded challenge creeps through a gold layer. The gallery does
   not set the crowd (`setCreepCrowd`) and clones models as before;
   `world.setCrowd(false)` does the same in game for debugging.
@@ -205,13 +216,25 @@ factor of `0.35 + 0.13 * level` (plus `0.05` per level above 20, up to the cap o
   per material, and merges props that only ride along with their top-level map
   object (bobbing islets, drifting rocks) in that object's space. Shader,
   transparent and skinned meshes and the nexus crystal and rings are left alone.
+  Before merging, `simplifyMaterials` swaps the scenery's standard materials for
+  Lambert ones (same colour, maps and flags): the matte low-poly props look the
+  same and the ground, which fills most of the screen, shades far cheaper. Metals
+  (metalness 0.5 and up), patched shaders and the nexus keep theirs. The sky dome
+  gets `renderOrder` 1 so it is drawn after the opaque scene and only shades the
+  pixels the ground leaves uncovered.
   `World.setMap(id)` swaps the scenery and applies the map's lighting, fog,
   exposure, grade tints and portal colours; the player picks the map on the
   setup screen and the menu backdrop follows the choice.
 - `maps/`: one module per theme, all built around the same gameplay layout, so
   the map never affects balance. `shared.js` documents the module interface and
   holds the common helpers (noise, road distance, instancing, direction ribbon,
-  air lane, grid overlay, rift shader). Themes: `isle.js` (Twilight Isle, the
+  air lane, grid overlay, rift shader). The flagstone roads of the dusk, frost, sky
+  and elements maps are patched standard materials that paint the stones in world
+  space; their mesh is `roadStripGeometry`, flat strips along the route and entry
+  road, so the stone shader only runs where the road is. The map returns the mesh
+  as `env.road`, and `environment.js` pairs its material with `roadLiteMaterial`
+  (`env.roadMaterials`): Lambert lighting and, through `STONE_CELLS`, a 2x2 instead
+  of 3x3 stone-cell search. Themes: `isle.js` (Twilight Isle, the
   original lake island), `dusk.js` (Dusk Battlefield: walled field, flagstone
   road drawn by a shader in the road's distance field, ruins, braziers, autumn
   woods, sunset sky, ground fog, embers), `frost.js` (Frozen Night), `sky.js`
@@ -220,13 +243,40 @@ factor of `0.35 + 0.13 * level` (plus `0.05` per level above 20, up to the cap o
 - `models.js`: procedural tower and creep models built from primitives,
   `buildCrest()` for level-cap towers (`world.crest`, synced per frame), and the
   tower dais. Daises grow with rarity (steps, bronze or gold trim, corner posts,
-  burning obelisks for uniques) and towers scale with cost (`towerScale`, log
-  scale), so a 5000-gold unique stands about twice as tall as a 30-gold common.
+  burning obelisks for uniques). Towers come in one size class per rarity
+  (`towerScale`, a unique about 1.8 times a common, plus 5% per upgrade tier);
+  curated models are first fitted to the same visual mass (the geometric mean of
+  height and width, `fitted` in `glb-models.js`), so tall thin and wide flat
+  models read alike. Rarity also shows on the model: an element rim light for
+  uncommons and rares, a gold one for uniques, orbiting gems for rares, gold
+  motes and a floating crown for uniques (`towerRim`, `towerOrnaments`), and a
+  build fanfare scaled by rarity (`fx.buildFanfare`). Curated models without
+  clips breathe and squash on attack (`anim.life`, driven in `world.js`).
+- `ai-models.js` (generated by `npm run import:ai`): the AI tower set in
+  `public/models/ai/towers/`, one model per family with the yaw that turns it to
+  face +Z, and the matching icons in `public/icons/ai/`. It always takes
+  precedence over the low-poly towers (`setAiModels(false)` is
+  only for the dev gallery's comparisons), and `towerIcon` in `src/ui/util.js`
+  shows its icon.
+- `ai-creep-models.js` (generated by `npm run import:ai-creeps`): the AI creep set
+  in `public/models/ai/creeps/`, per race and category (mass, normal, champion,
+  air, boss) with its gait, yaw and crystal attack. It takes
+  precedence over the low-poly creeps. `models.js` maps a creep to
+  its category (`creepKind`: challenge to boss, challengeMass to mass) and looks it
+  up with `slotOf`, which falls back to the low-poly set's three-key map
+  (mass, normal and champion to `ground`) and, in the AI set, from mass and
+  champion to normal.
 - `glb-models.js`: loads curated tower and creep models (`public/models/`,
   chosen in `src/data/model-map.js`) and fits them where the procedural model
   would stand. Towers play their idle clip and an attack clip on each shot;
   creeps play a walk or fly clip at their current speed. The procedural model
-  stands in until a file arrives.
+  stands in until a file arrives. Meshes without normals (TRELLIS output) get
+  smooth normals at load, averaged per position so UV seams do not crease. AI
+  creeps have no clips: `attachCreepGlb` hangs them from a pivot (at the feet for
+  walkers, the body centre for flyers) and marks them `anim.rigid`; `poseRigid`
+  sets the pivot each frame by gait (biped, quad, flap, buzz, hover) and category
+  tempo, and `world.js` adds the raid wind-up and dive, the flyer fall or hover
+  dissolve on death, and dust under stomping bosses.
 - `fx.js`: the effects facade the world calls (`ring`, `zone`, `lightning`,
   `beam`, `nova`, `spellFlavor`, `meteorCast`, ...), GPU particle systems, gibs,
   decals and floating combat text. Nearly everything draws through one of the

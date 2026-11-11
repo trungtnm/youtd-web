@@ -291,7 +291,9 @@ export class CreepCrowd {
   end() {
     for (const model of this.models.values()) {
       for (const layer of Object.values(model.layers)) {
-        for (const m of layer.meshes) m.count = layer.count;
+        // Empty layers (a race or size not in the field) are hidden: three.js would
+        // still bind and set up every one of them, in the shadow pass too.
+        for (const m of layer.meshes) { m.count = layer.count; m.visible = layer.count > 0; }
         if (layer.count) { layer.matrix.needsUpdate = true; layer.vatAttr.needsUpdate = true; }
       }
     }

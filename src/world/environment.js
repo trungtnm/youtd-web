@@ -8,7 +8,7 @@ import sky from './maps/sky.js';
 import elements from './maps/elements.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildGridOverlay } from './maps/shared.js';
+import { buildGridOverlay, roadLiteMaterial } from './maps/shared.js';
 
 export const MAPS = Object.fromEntries([sky, elements, frost, dusk, isle].map((m) => [m.id, m]));
 export const DEFAULT_MAP = 'dusk';
@@ -24,9 +24,47 @@ export function buildEnvironment(scene, rand, mapId = DEFAULT_MAP) {
   env.map = current;
   env.grid = buildGridOverlay();
   env.objects.push(env.grid);
+  simplifyMaterials(env);
+  // The sky dome is drawn after the rest of the opaque scene, so its shader only runs
+  // on the few pixels the ground does not cover (it writes no depth either way).
+  if (env.sky) env.sky.renderOrder = 1;
+  // Haze sheets the low quality preset hides (see World#setQuality).
+  env.haze = [env.fog, env.mist].filter(Boolean);
+  // Flagstone road shader for each setting of World#setQuality's liteRoad.
+  if (env.road) env.roadMaterials = { full: env.road.material, lite: roadLiteMaterial(env.road.material) };
   scene.add(...env.objects);
   mergeStaticProps(scene, env);
   return env;
+}
+
+// Scenery is matte and low-poly, so a Lambert material looks almost the same as the
+// standard (physically based) one at a fraction of the per-pixel cost; the ground
+// and props fill most of the screen. Metals keep their standard material for the
+// highlight, and so do patched shaders and the nexus crystal the world animates.
+function simplifyMaterials(env) {
+  const skip = new Set();
+  env.nexus?.traverse((o) => skip.add(o));
+  const swapped = new Map();
+  const lambert = (m) => {
+    if (!swapped.has(m)) {
+      const l = new THREE.MeshLambertMaterial();
+      for (const k of ['name', 'color', 'emissive', 'emissiveIntensity', 'map', 'emissiveMap', 'alphaMap', 'aoMap', 'aoMapIntensity', 'lightMap',
+        'normalMap', 'normalScale', 'bumpMap', 'bumpScale', 'vertexColors', 'flatShading', 'side', 'transparent', 'opacity', 'alphaTest',
+        'depthWrite', 'depthTest', 'fog', 'blending', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'toneMapped', 'visible', 'wireframe']) {
+        const v = m[k];
+        if (v?.isColor || v?.isVector2) l[k].copy(v); else l[k] = v;
+      }
+      swapped.set(m, l);
+      m.dispose();
+    }
+    return swapped.get(m);
+  };
+  for (const root of env.objects) root.traverse((o) => {
+    if (!o.isMesh || skip.has(o) || Array.isArray(o.material)) return;
+    const m = o.material;
+    if (m.type !== 'MeshStandardMaterial' || m.metalness >= 0.5 || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
+    o.material = lambert(m);
+  });
 }
 
 const SAMPLE_TIMES = [0.37, 1.9, 3.3, 5.05, 7.7, 13.1];
@@ -115,6 +153,8 @@ export function disposeEnvironment(scene, env) {
       for (const m of [].concat(c.material || [])) { for (const v of Object.values(m.uniforms || {})) v.value?.isTexture && v.value.dispose(); m.dispose(); }
     });
   }
+  // The road material not in use at the time.
+  for (const m of Object.values(env.roadMaterials || {})) m.dispose();
 }
 
 export function updateEnvironment(env, T) {

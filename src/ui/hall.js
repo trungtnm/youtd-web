@@ -10,7 +10,7 @@ import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID, ACHIEVEMENT_CATEGORIES, UNLOCKS } from
 import { progressOf, unlockedSet } from '../meta/achievements.js';
 import { loadProfile, saveProfile, emptyProfile, exportProfile, importProfileFile, recordKey } from '../meta/profile.js';
 import { fmt } from '../world/world.js';
-import { esc } from './util.js';
+import { esc, pxi } from './util.js';
 
 const $ = (s) => document.querySelector(s);
 const OUTCOME = { won: 'Victory', lost: 'Defeat', abandoned: 'Abandoned' };
@@ -134,7 +134,7 @@ export class Hall {
         const got = p.achievements[a.id];
         const pr = !got && progressOf(a, p);
         const reward = a.reward ? Object.entries(a.reward).map(([k, id]) => (k === 'title' ? `Title: ${UNLOCKS.titles[id].name}` : k === 'crest' ? `Crest: ${UNLOCKS.crests[id].name}` : `Modifier: ${MODIFIERS[id].name}`)).join(' · ') : '';
-        return `<div class="hall-ach ${got ? 'got' : ''}"><span class="hall-ach-icon">${a.icon}</span><div>
+        return `<div class="hall-ach ${got ? 'got' : ''}"><span class="hall-ach-icon">${pxi(`ach-${a.id}`, a.icon)}</span><div>
           <b>${esc(a.name)}</b><small>${esc(a.desc)}</small>
           ${reward ? `<em>${esc(reward)}</em>` : ''}
           ${got ? `<i>Earned ${date(got.at)}</i>` : pr ? `<div class="end-share"><i style="width:${(pr[0] / pr[1]) * 100}%"></i><span>${fmt(pr[0])} / ${fmt(pr[1])}</span></div>` : ''}
@@ -146,7 +146,7 @@ export class Hall {
     const u = unlockedSet(p);
     const row = (kind, id, name, desc, on) => {
       const from = ACHIEVEMENT_BY_ID[UNLOCKS[kind][id].from];
-      return `<div class="hall-unlock ${on ? 'on' : ''}"><b>${esc(name)}</b><small>${esc(desc || '')}</small><i>${on ? 'Unlocked' : `🔒 ${esc(from.name)}`}</i></div>`;
+      return `<div class="hall-unlock ${on ? 'on' : ''}"><b>${esc(name)}</b><small>${esc(desc || '')}</small><i>${on ? 'Unlocked' : `${pxi('ui-lock', '🔒')} ${esc(from.name)}`}</i></div>`;
     };
     const crestPick = u.crests.size
       ? `<label class="hall-crest">Crest on level 30 towers <select id="hall-crest">${[...u.crests].map((id) => `<option value="${id}" ${(p.crest || 'gilded') === id ? 'selected' : ''}>${esc(UNLOCKS.crests[id].name)}</option>`).join('')}</select></label>` : '';

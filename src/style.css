@@ -510,6 +510,20 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 #tooltip h4 .ico { width: calc(var(--s) * 18px); height: calc(var(--s) * 18px); }
 /* Item glyphs follow the font size of the slot or card they sit in. */
 .ico.item { width: 1.35em; height: 1.35em; filter: drop-shadow(0 0 calc(var(--s) * 3px) currentColor) drop-shadow(0 1px 1px #000); }
+/* Pixel-art icons: the sprite keeps its own colors and the element or rarity
+   color becomes a soft glow. The atlas is pre-upscaled, so plain downscaling
+   stays crisp. */
+.ico.px { background: url('/icons/pixel/atlas.png') var(--px) / var(--pxs) no-repeat; -webkit-mask: none; mask: none; filter: drop-shadow(0 0 calc(var(--s) * 2px) currentColor) drop-shadow(0 1px 1px #000); }
+.ticon .ico.px { width: calc(var(--s) * 36px); height: calc(var(--s) * 36px); }
+/* Interface icons (elements, resources, perks, abilities, achievements...):
+   sized by the surrounding font; the symbol inside is pushed out of view (it
+   shows only for keys without a sprite, see pxi in src/ui/util.js). */
+.pxi { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.3em; font-style: normal; background: url('/icons/pixel/atlas.png') var(--px) / var(--pxs) no-repeat; text-indent: 110%; white-space: nowrap; overflow: hidden; filter: drop-shadow(0 1px 1px #000); }
+.res .pxi { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
+/* Towers with an AI model show its concept art instead of the pixel sprite. */
+.ico.ai { background: var(--ai) center / contain no-repeat; -webkit-mask: none; mask: none; filter: drop-shadow(0 0 calc(var(--s) * 2px) currentColor) drop-shadow(0 1px 1px #000); }
+.ticon .ico.ai { width: calc(var(--s) * 40px); height: calc(var(--s) * 40px); }
+.ico.big.ai { width: calc(var(--s) * 48px); height: calc(var(--s) * 48px); }
 .credits { margin: calc(var(--s) * 14px) auto 0; max-width: calc(var(--s) * 900px); text-align: left; }
 .credits summary { cursor: pointer; text-align: center; color: var(--muted); font-family: var(--serif); font-size: calc(var(--s) * 11px); letter-spacing: 0.15em; text-transform: uppercase; }
 .credits p { position: relative; color: #c9bda6; font-size: calc(var(--s) * 11.5px); line-height: 1.6; background: var(--stone-bg); border-radius: calc(var(--s) * 3px); padding: calc(var(--s) * 14px) calc(var(--s) * 18px); }

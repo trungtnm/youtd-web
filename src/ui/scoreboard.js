@@ -3,7 +3,7 @@
 
 import { ELEMENTS, RARITIES, ARMOR_TYPES, RACES, SIZES, DAMAGE_MATRIX } from '../data/constants.js';
 import { fmt } from '../world/world.js';
-import { esc } from './util.js';
+import { esc, elementIcon } from './util.js';
 
 const $ = (s) => document.querySelector(s);
 const pct = (part, whole) => (whole > 0 ? (part / whole) * 100 : 0);
@@ -58,7 +58,7 @@ export class Scoreboard {
     const rows = towers.map((t) => {
       const d = t.def, share = pct(t.damageDealt, total);
       return `<tr data-tt="tower:${d.id}">
-        <td class="end-tname"><span style="color:${ELEMENTS[d.element].css}">${ELEMENTS[d.element].glyph}</span> <span style="color:${RARITIES[d.rarity].css}">${esc(d.name)}</span></td>
+        <td class="end-tname"><span style="color:${ELEMENTS[d.element].css}">${elementIcon(d.element)}</span> <span style="color:${RARITIES[d.rarity].css}">${esc(d.name)}</span></td>
         <td>${t.level}</td><td>${fmt(t.kills)}</td><td>${fmt(t.damageDealt)}</td>
         <td><div class="end-share"><i style="width:${share}%"></i><span>${share.toFixed(1)}%</span></div></td>
         <td>${fmt(t.stats?.dps || 0)}</td>

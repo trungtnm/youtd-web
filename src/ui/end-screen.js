@@ -8,7 +8,7 @@ import { PERKS } from '../data/tower-perks.js';
 import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID, UNLOCKS } from '../data/achievements.js';
 import { progressOf, rewardsOf } from '../meta/achievements.js';
 import { fmt } from '../world/world.js';
-import { esc, towerIcon, itemIcon } from './util.js';
+import { esc, towerIcon, itemIcon, pxi, elementIcon } from './util.js';
 
 const $ = (s) => document.querySelector(s);
 const pct = (part, whole) => (whole > 0 ? (part / whole) * 100 : 0);
@@ -114,7 +114,7 @@ export class EndScreen {
     const d = TOWERS[t.id];
     return `<div class="end-mvp" data-tt="tower:${t.id}">
       <div class="end-mvp-badge">MVP</div>
-      <div class="ticon" style="border-color:${RARITIES[t.rarity].css};color:${ELEMENTS[t.element].css}">${towerIcon(d.icon)}</div>
+      <div class="ticon" style="border-color:${RARITIES[t.rarity].css};color:${ELEMENTS[t.element].css}">${towerIcon(d)}</div>
       <div class="end-mvp-main">
         <div class="end-mvp-name" style="color:${RARITIES[t.rarity].css}">${esc(d.name)}${t.sold ? ' <small>(sold)</small>' : ''}</div>
         <div class="end-mvp-stats">Level ${t.level} · ${fmt(t.kills)} kills · ${fmt(t.damage)} damage · ${pct(t.damage, this.sum.damage).toFixed(1)}% of all damage</div>
@@ -127,7 +127,7 @@ export class EndScreen {
   }
 
   perkIcons(t) {
-    return t.perks.filter((id) => PERKS[id]).map((id) => `<span class="end-chip" data-tip="${esc(`${PERKS[id].name}: ${PERKS[id].desc}`)}">${PERKS[id].icon}</span>`).join('');
+    return t.perks.filter((id) => PERKS[id]).map((id) => `<span class="end-chip" data-tip="${esc(`${PERKS[id].name}: ${PERKS[id].desc}`)}">${pxi(`perk-${id}`, PERKS[id].icon)}</span>`).join('');
   }
 
   towers() {
@@ -142,7 +142,7 @@ export class EndScreen {
     const body = rows.map((t) => {
       const d = TOWERS[t.id], share = pct(t.damage, s.damage);
       return `<tr class="${t.sold ? 'sold' : ''}" data-tt="tower:${t.id}">
-        <td class="end-tname"><span style="color:${ELEMENTS[t.element].css}">${ELEMENTS[t.element].glyph}</span> <span style="color:${RARITIES[t.rarity].css}">${esc(d.name)}</span>${t.sold ? '<small class="end-sold">sold</small>' : ''}${t.uid === s.mvp ? '<small class="end-mvp-tag">MVP</small>' : ''}</td>
+        <td class="end-tname"><span style="color:${ELEMENTS[t.element].css}">${elementIcon(t.element)}</span> <span style="color:${RARITIES[t.rarity].css}">${esc(d.name)}</span>${t.sold ? '<small class="end-sold">sold</small>' : ''}${t.uid === s.mvp ? '<small class="end-mvp-tag">MVP</small>' : ''}</td>
         <td>${t.level}</td><td>${fmt(t.kills)}</td><td>${fmt(t.damage)}</td>
         <td><div class="end-share"><i style="width:${share}%"></i><span>${share.toFixed(1)}%</span></div></td>
         <td>${this.itemIcons(t)}</td><td>${this.perkIcons(t)}</td><td>${fmt(t.invested)}</td></tr>`;
@@ -162,7 +162,7 @@ export class EndScreen {
 
   analysis() {
     const s = this.sum;
-    const byEl = Object.entries(s.damageByElement).filter(([e]) => ELEMENTS[e]).map(([e, v]) => [`${ELEMENTS[e].glyph} ${ELEMENTS[e].name}`, v, ELEMENTS[e].css]);
+    const byEl = Object.entries(s.damageByElement).filter(([e]) => ELEMENTS[e]).map(([e, v]) => [`${elementIcon(e)} ${ELEMENTS[e].name}`, v, ELEMENTS[e].css]);
     if (s.damageOther >= 1) byEl.push(['Other', s.damageOther, '#8a8070']);
     const byAtk = Object.entries(s.damageByAttack).map(([k, v]) => (k === 'spell' ? ['Spells', v, SPELL_CSS] : ATTACK_TYPES[k] ? [ATTACK_TYPES[k].name, v, ATTACK_TYPES[k].css] : null)).filter(Boolean);
     const atkTotal = byAtk.reduce((a, [, v]) => a + v, 0);
@@ -193,7 +193,7 @@ export class EndScreen {
       return `<p class="end-empty">${sum.cfg.god ? 'God mode runs are not recorded, so no achievements or records were updated.' : 'This run was not recorded.'}</p>`;
     }
     const earned = result.earned.map((id) => ACHIEVEMENT_BY_ID[id]).map((a) => `<div class="end-ach new">
-      <span class="end-ach-icon">${a.icon}</span><div><b>${esc(a.name)}</b><small>${esc(a.desc)}</small>
+      <span class="end-ach-icon">${pxi(`ach-${a.id}`, a.icon)}</span><div><b>${esc(a.name)}</b><small>${esc(a.desc)}</small>
       ${rewardsOf(a).length ? `<em>Unlocked: ${rewardsOf(a).map(unlockName).join(', ')}</em>` : ''}</div></div>`).join('');
     const record = result.newRecord
       ? `<div class="end-recordline">New record on this setup: score ${fmt(sum.score)}${result.prevRecord ? ` (previous ${fmt(result.prevRecord.score)} at wave ${result.prevRecord.level})` : ''}</div>` : '';
@@ -212,7 +212,7 @@ export class EndScreen {
       return { a, pr, ratio: pr ? pr[0] / pr[1] : 0 };
     }).sort((x, y) => y.ratio - x.ratio).slice(0, n);
     return `<div class="end-goals"><h4>${n === 1 ? 'Next goal' : 'Next goals'}</h4>${ranked.map(({ a, pr }) => `<div class="end-goal">
-      <span class="end-ach-icon">${a.icon}</span><div><b>${esc(a.name)}</b><small>${esc(a.desc)}</small>
+      <span class="end-ach-icon">${pxi(`ach-${a.id}`, a.icon)}</span><div><b>${esc(a.name)}</b><small>${esc(a.desc)}</small>
       ${pr ? `<div class="end-share"><i style="width:${pct(pr[0], pr[1])}%"></i><span>${fmt(pr[0])} / ${fmt(pr[1])}</span></div>` : ''}</div></div>`).join('')}</div>`;
   }
 }

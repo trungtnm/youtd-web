@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mat, glow } from '../models.js';
 import {
   fbm, HALF_X, HALF_Z, distToRoute, outside, onEntryRoad, clearOfRoad as clearOf, nearTileCentre, mk, instanced,
-  buildPathRibbon, buildAirLane, riftMaterial, GROUND_ROUTE, BLOCKED_TILES, SPAWN, PORTAL, PORTAL_DIR, NEXUS, tileToWorld,
+  buildPathRibbon, buildAirLane, riftMaterial, GROUND_ROUTE, BLOCKED_TILES, SPAWN, PORTAL, PORTAL_DIR, NEXUS, tileToWorld, roadStripGeometry, STONE_CELLS,
 } from './shared.js';
 
 const WALL = 1.4;          // the perimeter wall stands this far outside the play rectangle
@@ -152,6 +152,7 @@ function buildRoad() {
       .replace('#include <common>', `#include <common>
         varying vec2 vRoad; float vIce;
         uniform vec2 uA[${segs.length}]; uniform vec2 uB[${segs.length}]; uniform float uHalf; uniform vec2 uSpawn; uniform float uEdgeX;
+        ${STONE_CELLS}
         vec2 rh2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
         float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
           return mix(mix(rh2(i).x, rh2(i+vec2(1,0)).x, f.x), mix(rh2(i+vec2(0,1)).x, rh2(i+vec2(1,1)).x, f.x), f.y); }
@@ -165,8 +166,8 @@ function buildRoad() {
           if (p.x < uEdgeX + 3.0 && p.x > uSpawn.x - 14.0) d = min(d, abs(p.y - uSpawn.y));
           vec2 q = p * 1.15; vec2 cell = floor(q); vec2 f = fract(q);
           float d1 = 8.0, d2 = 8.0; vec2 id = vec2(0.0);
-          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-            vec2 g = vec2(float(x), float(y)); vec2 o = rh2(cell + g) * 0.8 + 0.1;
+          for (int y = STONE_LO; y <= 1; y++) for (int x = STONE_LO; x <= 1; x++) {
+            vec2 g = STONE_BASE + vec2(float(x), float(y)); vec2 o = rh2(cell + g) * 0.8 + 0.1;
             float dd = length(g + o - f);
             if (dd < d1) { d2 = d1; d1 = dd; id = cell + g; } else if (dd < d2) d2 = dd;
           }
@@ -187,9 +188,8 @@ function buildRoad() {
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.4, vIce);');
   };
-  const geo = new THREE.PlaneGeometry(HALF_X * 2 + 40, HALF_Z * 2 + 4);
-  geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(geo, material);
+  // The ragged border reaches about 0.18 past the half width.
+  const m = new THREE.Mesh(roadStripGeometry(ROAD_HALF + 0.3), material);
   m.position.y = 0.02;
   m.receiveShadow = true;
   return m;
@@ -770,7 +770,7 @@ export default {
     const nexus = buildNexus();
     const snow = buildSnowfall(rand);
     const mist = buildGroundMist();
-    return { objects: [terrain, road, sky, ice, veil, ribbon, airLane, decor, gate, nexus, snow, mist], terrain, sky, ice, veil, ribbon, braziers, gate, nexus, snow, mist };
+    return { objects: [terrain, road, sky, ice, veil, ribbon, airLane, decor, gate, nexus, snow, mist], road, terrain, sky, ice, veil, ribbon, braziers, gate, nexus, snow, mist };
   },
   update(env, T) {
     env.terrain.userData.uniforms.uTime.value = T;

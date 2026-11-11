@@ -11,9 +11,12 @@ tables of [YouTD 2](https://github.com/Praytic/youtd2).
 - YouTD 2 assets (art, icons, text) are CC-BY-NC 4.0 and are **not** used. Tower
   and item descriptions shown in game are generated from the ported mechanics.
 - Tower and item icons are game-icons.net glyphs (CC BY 3.0, `docs/icon-credits.md`),
-  one per tower family and item, chosen to match the name (`src/data/icon-map.js`);
-  most tower families also use a CC0 or CC-BY model from Poly Pizza
-  (`src/data/model-map.js`, `docs/model-credits.md`);
+  one per tower family and item, chosen to match the name (`src/data/icon-map.js`).
+  By default the HUD shows CC0 pixel-art sprites instead (`src/data/pixel-icon-map.js`,
+  `docs/pixel-icon-credits.md`); towers and creeps use AI models made for this
+  game (`src/world/ai-models.js`, `src/world/ai-creep-models.js`,
+  `docs/ai-model-credits.md`), with CC0 or CC-BY Poly Pizza models
+  (`src/data/model-map.js`, `docs/model-credits.md`) only where the AI set has none;
   music is by Kevin MacLeod (CC BY 4.0, `docs/music-credits.md`).
 
 ## Pipeline

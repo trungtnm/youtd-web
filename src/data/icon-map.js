@@ -7,6 +7,8 @@
 // is an igloo). Families of the same creature in different elements may share
 // an icon; the HUD tints tower icons by element and item icons by rarity.
 
+import { PIXEL_ATLAS, PIXEL_TOWER_CELLS, PIXEL_ITEM_CELLS } from './pixel-icons.js';
+
 export const TOWER_ICON_MAP = {
   "Abandoned Pit": "delapouite/dig-hole",
   "Abominable Snowman": "lorc/snowman",
@@ -564,6 +566,18 @@ export const ITEM_ICON_MAP = {
 };
 
 export const iconUrl = (key) => `/icons/gi/${key}.svg`;
+
+// Pixel-art alternative from public/icons/pixel/atlas.png (see pixel-icon-map.js):
+// the inline CSS variables that place a cell, or '' when there is no sprite and
+// the glyph stays.
+const pixelCell = (cell) => {
+  if (cell == null) return '';
+  const { cols, rows } = PIXEL_ATLAS;
+  const x = ((cell % cols) / (cols - 1)) * 100, y = (Math.floor(cell / cols) / Math.max(1, rows - 1)) * 100;
+  return `--px:${x.toFixed(3)}% ${y.toFixed(3)}%;--pxs:${cols * 100}% ${rows * 100}%`;
+};
+export const towerPixelIcon = (familyHead) => pixelCell(PIXEL_TOWER_CELLS[familyHead]);
+export const itemPixelIcon = (name) => pixelCell(PIXEL_ITEM_CELLS[name]);
 
 // game-icons.net author folders are slugs of the credited names.
 export const iconAuthor = (key) => key.split('/')[0].split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');

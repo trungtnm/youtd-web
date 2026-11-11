@@ -72,6 +72,58 @@ export const nearTileCentre = (x, z, frac = 0.3) => {
   return tx < frac && tz < frac;
 };
 
+// Flat strips under the ground route and the entry road, `half` wide on each side and
+// overrunning each end by as much, at height y. The road shaders paint and trim the
+// stones in world space, so they only need geometry that covers the road: a plane over
+// the whole field ran the costly stone shader on every ground pixel and then discarded it.
+export function roadStripGeometry(half, y = 0) {
+  const quads = GROUND_ROUTE.segs.map((s) => ({ a: s.a, b: s.b, dx: s.dx, dz: s.dz }));
+  quads.push({ a: { x: SPAWN.x - 14, z: SPAWN.z }, b: { x: -HALF_X + 3, z: SPAWN.z }, dx: 1, dz: 0 });
+  const pos = [];
+  for (const { a, b, dx, dz } of quads) {
+    const ex = dx * half, ez = dz * half, nx = -dz * half, nz = dx * half;
+    const p = [[a.x - ex + nx, a.z - ez + nz], [a.x - ex - nx, a.z - ez - nz], [b.x + ex - nx, b.z + ez - nz], [b.x + ex + nx, b.z + ez + nz]];
+    for (const i of [0, 1, 2, 0, 2, 3]) pos.push(p[i][0], y, p[i][1]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  // Face winding must point up whichever way the segment runs.
+  const idx = geo.attributes.position;
+  for (let t = 0; t < idx.count; t += 3) {
+    const ax = idx.getX(t), az = idx.getZ(t), bx = idx.getX(t + 1), bz = idx.getZ(t + 1), cx = idx.getX(t + 2), cz = idx.getZ(t + 2);
+    // Upward-facing (counter-clockwise seen from +y) means (b-a) x (c-a) has a positive y.
+    if ((bz - az) * (cx - ax) - (bx - ax) * (cz - az) < 0) {
+      for (const k of [0, 1, 2]) { const v = idx.getComponent(t + 1, k); idx.setComponent(t + 1, k, idx.getComponent(t + 2, k)); idx.setComponent(t + 2, k, v); }
+    }
+  }
+  return geo;
+}
+
+// Neighbour cells the road shaders search for the two nearest flagstone centres
+// (f is the position inside the current cell). The full search covers all 3x3 cells.
+// With ROAD_LITE (low quality, see roadLiteMaterial) it covers only the 2x2 cells
+// toward f, less than half the work. Now and then a mortar line comes out slightly wrong.
+export const STONE_CELLS = `
+#ifdef ROAD_LITE
+  #define STONE_LO 0
+  #define STONE_BASE (step(0.5, f) - 1.0)
+#else
+  #define STONE_LO -1
+  #define STONE_BASE vec2(0.0)
+#endif`;
+
+// Low quality road: the same patched shader with the 2x2 stone search, lit by a
+// Lambert material instead of the standard one. Roughness, metalness and the ice
+// gloss drop out; colours, discard and glow stay.
+export function roadLiteMaterial(full) {
+  const m = new THREE.MeshLambertMaterial();
+  for (const k of ['polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'side', 'fog']) m[k] = full[k];
+  m.defines = { ROAD_LITE: '' };
+  m.onBeforeCompile = full.onBeforeCompile;
+  return m;
+}
+
 // Points along the road, `step` apart, with the road's left normal.
 export function roadSamples(step) {
   const out = [];

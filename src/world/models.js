@@ -4,8 +4,35 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ELEMENTS, RARITIES, RACES } from '../data/constants.js';
-import { attachTowerGlb, attachCreepGlb, prepareCreepGlb } from './glb-models.js';
+import { attachTowerGlb, attachCreepGlb, prepareCreepGlb, loadGlb } from './glb-models.js';
 import { CREEP_MODEL_MAP, CREEP_ATTACK_STYLE } from '../data/model-map.js';
+import { AI_TOWER_MODELS } from './ai-models.js';
+import { AI_CREEP_MODELS, AI_CREEP_ATTACK_STYLE } from './ai-creep-models.js';
+import { FAMILIES } from '../data/towers.js';
+
+// The AI set (public/models/ai/: one model per tower family, one per creep race and
+// category) takes precedence over the low-poly models (src/data/model-map.js), which
+// only fill slots it lacks; the dev gallery turns it off to compare the two. Models
+// already built keep the set they were built with.
+let aiModels = true;
+export function setAiModels(on) { aiModels = !!on; }
+
+// AI towers are often wide (buildings, beasts); let them overhang the dais a little
+// more than the low-poly models so they are not squashed flat by the width limit.
+const AI_STATIC_R = 1.55;
+const AI_LOADING_MUZZLE = 1.6; // muzzle height while an AI tower model loads
+
+// Starts loading the model a tower will use, so the placement preview and new
+// towers show it at once (the HUD calls this for the towers it lists).
+export function preloadTowerModel(def) {
+  const spec = towerGlbSpec(def);
+  if (spec?.id) loadGlb(spec.id);
+}
+function towerGlbSpec(def) {
+  const family = FAMILIES[def.family]?.names[0];
+  const ai = aiModels && AI_TOWER_MODELS[family];
+  return ai ? { id: ai.id, yaw: ai.yaw, staticR: AI_STATIC_R, ai: true } : def.glb;
+}
 
 const matCache = new Map();
 export function mat(color, { rough = 0.7, metal = 0.05, emissive = 0, ei = 0, flat = false, transparent = false, opacity = 1 } = {}) {
@@ -100,11 +127,49 @@ function pedestal(g, rarity, element, tier, A) {
   return y;
 }
 
-// Towers grow with their cost (log scale, so a 5000-gold unique stands about
-// twice as tall as a 30-gold common), with a little extra for rarity.
+// Towers come in one size class per rarity (models are fitted to the same visual
+// mass first, see glb-models.js), so a unique stands about 1.8 times as large as a
+// common; each upgrade tier adds a little.
+const RARITY_SCALE = [0.95, 1.15, 1.4, 1.7];
 export function towerScale(def) {
-  const byCost = 0.8 + 0.4 * Math.log10(Math.max(30, def.cost) / 30);
-  return byCost + [0, 0.04, 0.1, 0.2][RARITIES[def.rarity].idx];
+  return RARITY_SCALE[RARITIES[def.rarity].idx] * (1 + 0.05 * def.tier);
+}
+
+// Rim light per rarity on curated models: none for commons, a faint element rim
+// for uncommons, a bright one for rares and gold for uniques.
+function towerRim(def) {
+  const idx = RARITIES[def.rarity].idx;
+  if (idx === 0) return null;
+  return idx === 3 ? { color: GOLD, strength: 0.9 } : { color: ELEMENTS[def.element].color, strength: idx === 2 ? 0.6 : 0.3 };
+}
+
+// Rares get two element gems circling the model; uniques three gold motes and a
+// gold crown ring floating over it. Returns a function that places them for the
+// model's height (the model may load late).
+function towerOrnaments(g, def, anim) {
+  const idx = RARITIES[def.rarity].idx;
+  if (idx < 2) return () => {};
+  const e = ELEMENTS[def.element].color;
+  const orbits = [];
+  const n = idx === 3 ? 3 : 2;
+  for (let i = 0; i < n; i++) {
+    const gem = add(g, octG(idx === 3 ? 0.14 : 0.12), idx === 3 ? glow(GOLD, 3) : glow(e, 3));
+    gem.castShadow = false;
+    const o = { obj: gem, speed: 1.1, phase: (i / n) * Math.PI * 2, r: idx === 3 ? 1.5 : 1.3, y: 0, tilt: 0.12 };
+    anim.orbit.push(o);
+    orbits.push(o);
+  }
+  let crown = null;
+  if (idx === 3) {
+    crown = add(g, torG(0.42, 0.05, 6, 32), glow(GOLD, 3.2), 0, 0, 0, Math.PI / 2);
+    crown.castShadow = false;
+    anim.spin.push({ obj: crown, axis: 'z', speed: 0.9 });
+    anim.bob.push({ obj: crown, amp: 0.08, speed: 1.7 });
+  }
+  return (topY) => {
+    for (const o of orbits) o.y = topY * 0.6;
+    if (crown) { crown.position.y = topY + 0.45; const b = anim.bob.find((x) => x.obj === crown); if (b) b.base = crown.position.y; }
+  };
 }
 
 const TOWER_BUILDERS = {
@@ -532,20 +597,32 @@ export function buildTowerModel(def) {
   // procedural model stands in and is swapped out when the file arrives.
   // The top group stands on the dais and scales about its base, so the model
   // grows upward instead of sinking into the steps.
-  const onSwap = (muzzleY) => { g.userData.muzzleY = y + muzzleY * s; g.dispatchEvent({ type: 'modelswap' }); };
-  const muzzleFromGlb = def.glb ? attachTowerGlb(top, def.glb, anim, 0, onSwap) : null;
+  const placeOrnaments = towerOrnaments(g, def, anim);
+  const onSwap = (muzzleY) => {
+    g.userData.muzzleY = y + muzzleY * s;
+    placeOrnaments(g.userData.muzzleY);
+    g.dispatchEvent({ type: 'modelswap' });
+  };
+  const rim = towerRim(def);
+  const base = towerGlbSpec(def);
+  const glb = base && rim ? { ...base, rim } : base;
+  const muzzleFromGlb = glb ? attachTowerGlb(top, glb, anim, 0, onSwap) : null;
   let muzzle = muzzleFromGlb;
+  // An AI model still loading leaves the dais empty: the procedural stand-in would
+  // flash the old look (in the placement preview too) before the model arrives.
+  if (muzzle == null && glb?.ai) muzzle = AI_LOADING_MUZZLE;
   if (muzzle == null) muzzle = (TOWER_BUILDERS[def.model] || TOWER_BUILDERS.crystal)(top, color, 0, def.tier, anim);
   top.scale.setScalar(s);
   if (def.rarity === 'unique') {
     const halo = add(g, torG(1.5, 0.04, 6, 48), glow(RARITIES.unique.color, 2.5), 0, 0.1, 0, Math.PI / 2);
     anim.spin.push({ obj: halo, axis: 'z', speed: 0.4 });
   }
+  placeOrnaments(y + muzzle * s);
   // Record base positions for bobbing parts.
   for (const b of anim.bob) b.base = b.obj.position.y;
   // A procedural stand-in for a curated model still loading is about to be swapped
   // out of `top`, so only the dais is merged in that case.
-  const standIn = def.glb && muzzleFromGlb == null;
+  const standIn = glb && muzzleFromGlb == null;
   mergeStatic(g, anim, standIn ? top : null, `${def.id}|${standIn ? 'dais' : 'all'}`);
   g.userData.anim = anim;
   g.userData.muzzleY = y + muzzle * s;
@@ -673,24 +750,47 @@ function wings(g, col, armorCol, A) {
   A.flap = { l: wl, r: wr };
 }
 
-// Ground creeps use the race's ground model, flyers its air model, and bosses
-// (including challenge bosses) its boss model.
-const creepKind = (creep) => (creep.air ? 'air' : creep.size === 'boss' || creep.size === 'challenge' ? 'boss' : 'ground');
+// Creep category: mass, normal, champion, air or boss. Challenge bosses use the boss
+// model (gilded), challenge swarms and splitter children the mass model.
+const creepKind = (creep) => (creep.air ? 'air'
+  : creep.size === 'boss' || creep.size === 'challenge' ? 'boss'
+    : creep.size === 'mass' || creep.size === 'challengeMass' ? 'mass'
+      : creep.size === 'champion' ? 'champion' : 'normal');
+const CATEGORIES = ['mass', 'normal', 'champion', 'air', 'boss'];
 
-function creepModelSpec(creep) {
-  const v = CREEP_MODEL_MAP[creep.race]?.[creepKind(creep)];
-  return v ? (typeof v === 'string' ? { id: v } : v) : null;
+// Looks a category up in a race's slot map. The low-poly map has
+// three keys (ground, air, boss); the AI map has five, where mass and champion fall
+// back to normal.
+const slotOf = (kinds, kind) => kinds?.[kind]
+  ?? (kind === 'air' || kind === 'boss' ? undefined : kinds?.[kind === 'normal' ? 'ground' : 'normal'] ?? kinds?.ground);
+
+// The model and crystal attack for a creep: the AI set when on and it has the slot,
+// else the low-poly set.
+function creepSlot(creep) {
+  const kind = creepKind(creep);
+  const ai = aiModels && slotOf(AI_CREEP_MODELS[creep.race], kind);
+  if (ai) {
+    // AI models have no clips; they move as rigid bodies by gait and category.
+    const style = slotOf(AI_CREEP_ATTACK_STYLE[creep.race], kind);
+    return { spec: { ...ai, cat: kind }, style };
+  }
+  const v = slotOf(CREEP_MODEL_MAP[creep.race], kind);
+  const style = slotOf(CREEP_ATTACK_STYLE[creep.race], kind);
+  return { spec: v ? (typeof v === 'string' ? { id: v } : v) : null, style };
 }
 
 // 'melee' or { bolt: color } for the creep's model (see CREEP_ATTACK_STYLE).
 export function creepAttackStyle(creep) {
-  return CREEP_ATTACK_STYLE[creep.race]?.[creepKind(creep)] || 'melee';
+  return creepSlot(creep).style || 'melee';
 }
 
 // Creep models are few and needed from the first wave, so fetch them up front.
 export function preloadCreepModels() {
-  for (const kinds of Object.values(CREEP_MODEL_MAP)) {
-    for (const [kind, v] of Object.entries(kinds)) prepareCreepGlb(typeof v === 'string' ? { id: v } : v, kind === 'air');
+  for (const race of Object.keys(RACES)) {
+    for (const kind of CATEGORIES) {
+      const { spec } = creepSlot({ race, air: kind === 'air', size: kind });
+      if (spec) prepareCreepGlb(spec, kind === 'air');
+    }
   }
 }
 
@@ -735,7 +835,7 @@ export function buildCreepModel(creep) {
   };
   // Crowns and halos sit just above whatever model is shown.
   const fitCrown = (top) => { for (const m of crown) m.position.y = top + (m.geometry.type === 'TorusGeometry' ? 0.15 : 0.05); };
-  const spec = creepModelSpec(creep);
+  const { spec } = creepSlot(creep);
   if (spec) {
     const top = attachCreepGlb(g, spec, A, creep.air, (late) => { fitCrown(late); gild(); outer.dispatchEvent({ type: 'modelswap' }); });
     if (top != null) fitCrown(top);

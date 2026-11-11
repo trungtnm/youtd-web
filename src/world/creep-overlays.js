@@ -85,6 +85,8 @@ export class CreepOverlays {
 
   end() {
     for (const mesh of [this.bg, this.fg, this.blobs]) {
+      mesh.visible = mesh.count > 0;
+      if (!mesh.count) continue;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }

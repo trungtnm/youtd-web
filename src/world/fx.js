@@ -71,8 +71,8 @@ class Gibs {
     }
     L.length = w;
     this.mesh.count = w;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.visible = w > 0;
+    if (w) { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true; }
   }
 }
 
@@ -581,6 +581,133 @@ export class FX {
     });
   }
 
+  // ---------------------------------------------------------------- arrivals, upgrades and celebrations
+
+  // Particles winding up around a point, emitted over `life` seconds so they trace a helix.
+  spiral(x, z, color, { radius = 0.9, height = 3.5, turns = 2, life = 0.6, size = 1.2, n = 3 } = {}) {
+    const c = new THREE.Color(color);
+    let last = 0;
+    this._tick(life, (k) => {
+      for (let s = last; s < k; s += 1 / 40) {
+        const a = s * turns * Math.PI * 2;
+        for (let j = 0; j < n; j++) {
+          const b = a + (j / n) * Math.PI * 2;
+          this.add.emit(this.time, x + Math.cos(b) * radius, 0.3 + s * height, z + Math.sin(b) * radius, -Math.sin(b) * 0.6, 1.2, Math.cos(b) * 0.6, c, 0.7, size, -0.5);
+        }
+      }
+      last = k;
+    });
+  }
+
+  // A creep stepping out of a rift at the spawn: a dark swirl with a violet rim.
+  spawnRift(x, z, h = 1) {
+    this.flashDisc(x, z, 2, 0x7a3cff, 0.35);
+    this.ring(x, z, 2.2, 0xa070ff, 0.45, 0.2, 1);
+    this.puff(x, h * 0.6, z, 0x1c1426, 4, 0.7, 0.8);
+    tmpC.set(0xb890ff);
+    for (let i = 0; i < 8; i++) {
+      const a = Math.random() * Math.PI * 2, r = 1.2;
+      this.add.emit(this.time, x + Math.cos(a) * r, h, z + Math.sin(a) * r, -Math.cos(a) * 2.4, 0.6, -Math.sin(a) * 2.4, tmpC, 0.45, 1.1, 0);
+    }
+  }
+
+  // A boss tearing through: a wide rift, a dark pillar, sparks sucked inward and a tremor.
+  bossRift(x, z, color) {
+    this.flashDisc(x, z, 4, 0x5a1aff, 0.6);
+    this.ring(x, z, 5, color, 0.8, 0.2);
+    this.ring(x, z, 3, 0xd0b0ff, 0.6, 0.25);
+    this.beacon(x, z, 0x6a2aff, 2.2);
+    this.puff(x, 0.6, z, 0x150f1c, 14, 1.6, 1.8);
+    this.decals.add(this.time, x, z, 3, 0x0a0612, 6, 0.7);
+    const c = new THREE.Color(color).lerp(WHITE, 0.3);
+    this._tick(1.2, () => {
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 2;
+        this.add.emit(this.time, x + Math.cos(a) * r, 0.4 + Math.random() * 2.5, z + Math.sin(a) * r, -Math.cos(a) * r * 1.8, 1, -Math.sin(a) * r * 1.8, c, 0.5, 1.3, 0);
+      }
+    });
+    this.shake = Math.max(this.shake, 0.35);
+    this.punch = Math.max(this.punch, 0.4);
+  }
+
+  // The crystal pulses gold when a wave is beaten; a challenge wave gets a bigger fountain.
+  waveClear(x, z, big = false) {
+    const k = big ? 1.6 : 1;
+    this.ring(x, z, 4 * k, 0xffd34a, 0.9, 0.25);
+    this.ring(x, z, 2.5 * k, 0xfff2c0, 0.6, 0.3, 0.7);
+    this.flashDisc(x, z, 3 * k, 0xffc040, 0.4);
+    const c = new THREE.Color(0xffd34a);
+    this._tick(big ? 1.4 : 0.8, () => {
+      for (let i = 0; i < (big ? 6 : 3); i++) {
+        const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 2.5;
+        this.add.emit(this.time, x, 4, z, Math.cos(a) * s, 6 + Math.random() * 5, Math.sin(a) * s, c, 1.1, 1.2, 7);
+      }
+    });
+  }
+
+  // An item settling into a tower: a rarity-coloured helix and a soft ring.
+  equipFx(t, color) {
+    this.spiral(t.x, t.z, color, { radius: 0.8, height: 3, turns: 1.5, life: 0.5, size: 1.1, n: 3 });
+    this.ring(t.x, t.z, 1.6, color, 0.5, 0.25, 0.7);
+  }
+
+  // An oil poured over a tower: drops fall from above, splash on the base and swirl up.
+  oilFx(t, color) {
+    const c = new THREE.Color(color);
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * 0.6;
+      this.add.emit(this.time, t.x + Math.cos(a) * r, 5 + Math.random() * 1.5, t.z + Math.sin(a) * r, 0, -2 - Math.random() * 2, 0, c, 0.55, 1.2, 14);
+    }
+    this.after(0.35, () => {
+      this.burst(t.x, 0.6, t.z, color, 22, 4, 0.55, 1.1, 9);
+      this.ring(t.x, t.z, 1.8, color, 0.5, 0.25);
+      this.spiral(t.x, t.z, color, { radius: 0.7, height: 2.5, turns: 1, life: 0.4, size: 1.1, n: 3 });
+    });
+  }
+
+  // Gold spent on training: quick cyan sparks rising from the tower's base.
+  trainFx(t) {
+    this.ring(t.x, t.z, 1.4, 0x6ad8ff, 0.4, 0.25, 0.6);
+    tmpC.set(0x9fe8ff);
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this.add.emit(this.time, t.x + Math.cos(a) * 0.7, 0.4, t.z + Math.sin(a) * 0.7, 0, 3 + Math.random() * 2, 0, tmpC, 0.6, 1.0, 0);
+    }
+  }
+
+  // A research level gained: a column of the element's colour rises from the crystal.
+  researchFx(x, z, color) {
+    this.beacon(x, z, color, 1.6);
+    this.ring(x, z, 3.5, color, 0.7, 0.25);
+    this.spiral(x, z, color, { radius: 1.6, height: 7, turns: 2, life: 0.8, size: 1.5, n: 3 });
+  }
+
+  // Fireworks over the crystal for a few seconds after a victory.
+  fireworks(x, z, colors, duration = 4) {
+    const shells = Math.round(duration * 3);
+    for (let i = 0; i < shells; i++) {
+      this.after(i * (duration / shells) + Math.random() * 0.2, () => {
+        const sx = x + (Math.random() - 0.5) * 16, sz = z + (Math.random() - 0.5) * 12;
+        const top = 10 + Math.random() * 5, rise = 0.55;
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        const trail = new THREE.Color(0xffe2a0);
+        this._tick(rise, (k) => {
+          this.add.emit(this.time, sx, 0.5 + (top - 0.5) * (1 - (1 - k) * (1 - k)), sz, (Math.random() - 0.5) * 0.4, -1, (Math.random() - 0.5) * 0.4, trail, 0.45, 1.3, 2);
+        });
+        this.after(rise, () => {
+          tmpC.set(color);
+          for (let j = 0; j < 70; j++) {
+            const a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, r = Math.sqrt(1 - u * u), s = 7 + Math.random() * 3;
+            this.add.emit(this.time, sx, top, sz, Math.cos(a) * r * s, u * s, Math.sin(a) * r * s, tmpC, 1.3 + Math.random() * 0.5, 2.2, 3);
+          }
+          this.burst(sx, top, sz, 0xffffff, 10, 3, 0.3, 4, 0);
+          // A late crackle of white sparks.
+          this.after(0.6, () => this.burst(sx, top - 2, sz, 0xfff6e0, 24, 5, 0.3, 1.1, 2));
+        });
+      });
+    }
+  }
+
   // ---------------------------------------------------------------- gold coins (screen space)
 
   // Coins pop out of the creep and fly to the gold counter in the top bar.
@@ -602,11 +729,17 @@ export class FX {
     }
   }
 
+  // The gold counter's screen position. Reading layout right after the coins' style
+  // writes forces a synchronous layout every frame, so it is measured at most twice a
+  // second (the counter only moves when the window or UI scale changes).
   _coinTarget() {
+    const now = performance.now();
+    if (this._coinTgt && now - this._coinTgtAt < 500) return this._coinTgt;
     const el = document.getElementById('r-gold');
     const r = el && el.getBoundingClientRect();
-    if (!r || !r.width) return { x: 60, y: 24 };
-    return { x: r.left + Math.min(r.width / 2, 14), y: r.top + r.height / 2 };
+    this._coinTgt = !r || !r.width ? { x: 60, y: 24 } : { x: r.left + Math.min(r.width / 2, 14), y: r.top + r.height / 2 };
+    this._coinTgtAt = now;
+    return this._coinTgt;
   }
 
   _updateCoins(dt) {
@@ -676,6 +809,24 @@ export class FX {
     this.puff(x, 0.3, z, 0x8a7a64, 14, 0.8, 1.0);
     this.ring(x, z, 2, color, 0.6);
     this.burst(x, 0.5, z, color, 20, 5, 0.6, 0.25, 5);
+  }
+
+  // Placing a tower: dust for a common, then a rising spiral, a light pillar and a
+  // wide ring as rarity goes up; a unique also flashes gold and names itself.
+  // `rarity` is the rarity's index (0 common .. 3 unique).
+  buildFanfare(x, z, rarity, color, rarityColor, name) {
+    this.buildDust(x, z, color);
+    if (rarity >= 1) this.spiral(x, z, color, { radius: 1.1, height: 2.5 + rarity, turns: 1.5, life: 0.45 + rarity * 0.15, size: 1, n: rarity + 1 });
+    if (rarity >= 2) {
+      this.ring(x, z, 3.4, rarityColor, 0.9, 0.2, 1.5);
+      this.beacon(x, z, rarityColor, rarity === 3 ? 2 : 1.1);
+    }
+    if (rarity === 3) {
+      this.flashDisc(x, z, 3.2, 0xffd34a, 0.6);
+      this.after(0.25, () => this.ring(x, z, 5, 0xffd34a, 1.1, 0.25, 2));
+      this.punch = Math.max(this.punch, 0.5);
+      this.callout(name, 'Unique tower', 1);
+    }
   }
 
   beacon(x, z, color, life = 3.5) {

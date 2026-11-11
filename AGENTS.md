@@ -24,10 +24,14 @@ npm run check:sim      # fail on non-deterministic code in src/sim and src/data
 npm run test:replay    # replay, ownership and tampered-log checks
 npm run replay -- run.json  # replay one run log
 node tools/carry-bench.js  # rank every tower as a single carry vs boss/mass/air (WAVE, LVL, ONLY, TOP)
-npm run bench          # render benchmark in headless Chrome; needs npm run dev running
+npm run bench          # render benchmark in headless Chrome; needs npm run dev running (FINISH=1 adds GPU wait; AB_ON/AB_OFF A/B a change in one page)
+node tools/perf-stutter.mjs  # frame-time spread, CPU profile and GPU time over towers plus overlapping waves; needs npm run dev
 npm run import:youtd   # regenerate src/data/youtd/generated.js from third_party/youtd2
 GAME_ICONS_DIR=/path/to/game-icons npm run import:icons  # copy curated icons, regenerate docs/icon-credits.md
+PIXEL_ATLAS_DIR=/path/to/pixel-atlas npm run import:pixel-icons  # build the pixel icon atlas, regenerate docs/pixel-icon-credits.md
 npm run import:models  # download/compress curated tower and creep models, regenerate docs/model-credits.md
+npm run import:ai      # copy the reviewed AI tower models and icons, regenerate src/world/ai-models.js and docs/ai-model-credits.md
+npm run import:ai-creeps  # copy the reviewed AI creep models (triangle budget per category), regenerate src/world/ai-creep-models.js and docs/ai-creep-credits.md
 MESHY_API_KEY=... MESHY_MAX=5 npm run import:models  # also generate up to 5 missing tower models with Meshy (costs credits)
 ```
 
@@ -66,8 +70,21 @@ results vary by ±15 waves.
   run `npm run import:icons` with `GAME_ICONS_DIR` set to a clone of
   github.com/game-icons/icons; `public/icons/gi/` and `docs/icon-credits.md` are
   generated.
-- Tower models are curated in `src/data/model-map.js` (Poly Pizza ids, CC0 or
-  CC-BY only, keyed by the family's first tier name). `npm run import:models`
+- The default pixel-art icons are curated in `src/data/pixel-icon-map.js`
+  (Pixel Art Atlas row index per family and item, CC0). Towers and items are
+  separate maps because a tower and an item can share a name. Sprites are not
+  tinted, so pick tower sprites in the element's colors. Rebuild with
+  `npm run import:pixel-icons` and `PIXEL_ATLAS_DIR` set to the extracted
+  dataset ZIP; `public/icons/pixel/atlas.png`, `src/data/pixel-icons.js`,
+  `src/pixel-icons.css` and `docs/pixel-icon-credits.md` are generated.
+  Interface icons (elements, resources, perks, boss rewards, active abilities,
+  achievements, creep sizes) are in `PIXEL_UI_MAP`, keyed by the source id
+  (`perk-brutal`, `skill-lunargrace`). Render them with `pxi(key, symbol)` from
+  `src/ui/util.js`, or `<i class="pxi pxi-key">symbol</i>` in static HTML; the
+  symbol shows when the key has no sprite, so a new perk or ability works before
+  it gets one. Pixel-art icons are always on (no setting).
+- Tower models are curated in `src/data/model-map.js` (Poly Pizza ids, CC0,
+  CC-BY or CC-BY-SA only, keyed by the family's first tier name). `npm run import:models`
   downloads and compresses them; `public/models/`, `src/data/model-library.js`
   and `docs/model-credits.md` are generated. Families without a model use the
   procedural builders in `src/world/models.js`. Creep models per race are in
@@ -75,6 +92,25 @@ results vary by ±15 waves.
   free model can get a Meshy model from a prompt in `tools/meshy-prompts.mjs`.
   Review picks at `/gallery.html` on the dev server (every tower family and
   creep): static T-pose characters and props that shrink to nothing look broken.
+- Towers default to the AI model set (one model per family, every tier shares it):
+  concept art from an OpenAI image model, 3D by TRELLIS. `npm run import:ai` copies
+  the reviewed models and icons from `AI_DIR` (default `public/models/trial/ai`:
+  `<id>.glb`, `gallery.json`, `icons/<id>.webp`, `icons/yaw.json`) into
+  `public/models/ai/towers/` and `public/icons/ai/`, and generates
+  `src/world/ai-models.js` and `docs/ai-model-credits.md`.
+- Creeps default to the AI creep set too (race x category: mass, normal, champion,
+  air, boss; challenge bosses use boss, challenge swarms and splitter children
+  mass, missing mass and champion models fall back to normal). `npm run
+  import:ai-creeps` reads the creep run's manifest (`AI_CREEPS_MANIFEST`, default
+  `plans/261111-0719-creep-model-pipeline/manifest.json`; items with image
+  `approved` and model `done`) and the GLBs in `AI_CREEPS_DIR` (default
+  `public/models/trial/ai-creeps`), thins mass, normal and champion models to a
+  triangle budget, and writes `public/models/ai/creeps/`,
+  `src/world/ai-creep-models.js` (model, gait, yaw and crystal attack per slot)
+  and `docs/ai-creep-credits.md`. The models have no clips, so they move as rigid
+  bodies by gait (`poseRigid` in `src/world/glb-models.js`). The AI set is always
+  on (no setting) and covers every tower family and creep slot; the low-poly set
+  only fills slots the AI set lacks, and the dev gallery compares the two.
 - `src/data/youtd/generated.js` is generated. Edit `tools/import-youtd2.mjs` or
   the data in `third_party/youtd2/` instead, then rerun the import.
 - HUD sizes in `src/style.css` use `calc(var(--s) * Npx)` so the UI scales with
@@ -85,8 +121,12 @@ results vary by ±15 waves.
 - Only the MIT-licensed YouTD 2 data tables may be used. Do not copy YouTD 2
   art, icons or text assets (CC-BY-NC), and do not copy ability description text
   from youtd.best or the original map. Write descriptions from the mechanics.
-- Third-party assets must carry credits: icons in `docs/icon-credits.md`, models
-  in `docs/model-credits.md`, and both in the in-game Credits section, music in `docs/music-credits.md` and Credits.
+- Third-party assets must be CC0, CC-BY or CC-BY-SA (no NC or ND licenses,
+  no custom "free to use" licenses). A converted or compressed CC-BY-SA model is
+  an adaptation: keep it under CC-BY-SA and say so in its credit line.
+- Third-party assets must carry credits: icons in `docs/icon-credits.md` and
+  `docs/pixel-icon-credits.md`, models
+  in `docs/model-credits.md`, `docs/ai-model-credits.md` and `docs/ai-creep-credits.md`, and both in the in-game Credits section, music in `docs/music-credits.md` and Credits.
 
 ## Verifying changes
 
@@ -101,6 +141,9 @@ results vary by ±15 waves.
    `game`, `world` and `hud` for scripted checks. For changes that can affect
    frame cost, compare `npm run bench` (draw calls, render ms) before and after;
    the timings are noisy, so judge draw calls first and run it more than once.
+   Machine load drifts between runs: prefer the bench's A/B mode (AB_ON/AB_OFF
+   switch the change in one page) and `tools/perf-stutter.mjs` (long frames,
+   CPU busy time, GPU time from timer queries) run interleaved before and after.
 4. Update `docs/` when rules, data pipeline, balance targets or architecture
    change, and update the port status table in `docs/youtd-port.md` when porting
    scripts.
