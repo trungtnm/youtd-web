@@ -7,7 +7,7 @@ import {
 } from '../data/constants.js';
 import { TOWERS, TOWER_LIST, FAMILIES, nextTier, describeAbility, revealsInvisible, REVEAL_FAMILIES, describeTowerMods } from '../data/towers.js';
 import { ITEMS, describeItem, describeMods } from '../data/items.js';
-import { describeSkill } from '../data/tower-skills.js';
+import { describeSkill, describeEffect } from '../data/tower-skills.js';
 import { PERKS, PERK_LEVELS } from '../data/tower-perks.js';
 import { SPOILS } from '../data/boss-spoils.js';
 import { AUTO_TRANSMUTE_RARITIES } from '../sim/game.js';
@@ -18,6 +18,11 @@ import { preloadTowerModel } from '../world/models.js';
 import { esc, towerIcon, itemIcon, pxi, elementIcon } from './util.js';
 import { EndScreen } from './end-screen.js';
 import { Scoreboard } from './scoreboard.js';
+import { nowValues } from './ability-now.js';
+
+// Escapes an ability line and styles its [[now]] values (see describeEffect).
+const nowHtml = (line) => esc(line).replace(/ \[\[(.+?)\]\]/g, ' <b class="now" data-tip="Value for this tower now">$1</b>');
+const pctSigned = (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`;
 
 const $ = (s) => document.querySelector(s);
 const SIZE_GLYPH = { mass: '⁂', normal: '☗', air: '🜁', boss: '☠', champion: '♛', challenge: '✪', challengeMass: '✪' };
@@ -63,6 +68,7 @@ export class HUD {
       this.audio.click();
       this.game?.command('finish');
     });
+    $('#btn-scoreboard').addEventListener('click', () => { this.audio.click(); this.toggleScoreboard(); });
     $('#btn-auto').addEventListener('click', () => { this.audio.click(); this.game?.command('autoWave', { on: !this.game.autoWave }); });
     // Auto transmute: the button opens a menu of rarities to combine automatically.
     $('#btn-autotx').addEventListener('click', (e) => { e.stopPropagation(); this.audio.click(); $('#autotx-menu').classList.toggle('hidden'); });
@@ -622,6 +628,7 @@ export class HUD {
   _renderTower(box, t) {
     const g = this.game;
     const d = t.def, s = t.stats, el = ELEMENTS[d.element], r = RARITIES[d.rarity];
+    const now = nowValues(t);
     const next = nextTier(d.id);
     const itemActs = g.itemActives(t);
     const upErr = next ? g.upgradeCheck(t) : 'Max tier';
@@ -637,17 +644,18 @@ export class HUD {
         <div class="xpbar" data-tip="Experience ${Math.floor(t.xp)} / ${need}"><div style="width:${xpPct}%"></div></div>
         ${t.maxMana ? `<div class="manabar" data-tip="Mana ${Math.floor(t.mana)} / ${Math.round(t.maxMana)} (+${(t.manaRegen * (1 + (s.manaRegen || 0))).toFixed(1)}/s)"><div style="width:${(t.mana / t.maxMana) * 100}%"></div></div>` : ''}
         <div class="stats">
-          <div><span>Damage</span><b>${fmt(s.dmgMin)}–${fmt(s.dmgMax)}</b></div>
+          <div data-tip="${esc(`Damage per attack: base ${fmt(d.damage[0])}–${fmt(d.damage[1])} ×${s.levelMult.toFixed(2)} from level${s.damageMult / s.levelMult !== 1 ? `, ${pctSigned(s.damageMult / s.levelMult - 1)} damage bonus` : ''}${s.flatDamage ? `, +${fmt(s.flatDamage)} flat` : ''}. Damage bonuses also raise spells that scale off attack damage, not flat spell damage.`)}"><span>Attack dmg</span><b>${fmt(s.dmgMin) === fmt(s.dmgMax) ? fmt(s.dmgMin) : `${fmt(s.dmgMin)}–${fmt(s.dmgMax)}`}</b></div>
           <div><span>DPS</span><b>${fmt(s.dps)}</b></div>
           <div><span>Cooldown</span><b>${s.cd.toFixed(2)}s</b></div>
           <div><span>Range</span><b>${s.range.toFixed(1)}</b></div>
-          <div><span>Attack</span><b style="color:${ATTACK_TYPES[d.attack].css}">${ATTACK_TYPES[d.attack].name}</b></div>
-          <div><span>Crit</span><b>${Math.round(s.crit * 100)}% ×${s.critMult.toFixed(1)}</b></div>
+          <div><span>Attack type</span><b style="color:${ATTACK_TYPES[d.attack].css}">${ATTACK_TYPES[d.attack].name}</b></div>
+          <div data-tip="Attack crit: chance and damage multiplier."><span>Crit</span><b>${Math.round(s.crit * 100)}% ×${s.critMult.toFixed(1)}</b></div>
+          ${this._spellStats(t)}
           <div><span>Kills</span><b>${t.kills}</b></div>
           <div><span>Dealt</span><b>${fmt(t.damageDealt)}</b></div>
           ${this._extraStats(s)}
         </div>
-        <div class="abil">${[...describeTowerMods(d), ...d.abilities.map(describeAbility)].map((l) => `<div>${esc(l)}</div>`).join('')}
+        <div class="abil">${describeTowerMods(d).map((l) => `<div>${esc(l)}</div>`).join('')}${d.abilities.map((a) => `<div>${nowHtml(describeAbility(a, now))}</div>`).join('')}
           ${d.pending.length ? `<div class="pending" data-tip="This ability exists in the original YouTD and will be ported in a later batch.">Not yet ported: ${esc(d.pending.join(', '))}</div>` : ''}</div>${oil}
         ${t.perkOffer ? `<div class="perk-offer"><div class="po-title">Level ${PERK_LEVELS[t.perks.length]} perk: choose one</div>
           <div class="po-list">${t.perkOffer.map((id) => `<button class="perk" data-perk="${id}"><span>${pxi(`perk-${id}`, PERKS[id].icon)}</span><b>${PERKS[id].name}</b><small>${PERKS[id].desc}</small></button>`).join('')}</div></div>` : ''}
@@ -661,7 +669,7 @@ export class HUD {
             ? `<div class="slot r-${ITEMS[it.id].rarity}" data-slot="${i}" data-tt="item:${it.id}:${it.uid}">${itemIcon(ITEMS[it.id])}</div>`
             : `<div class="slot empty" data-slot="${i}" data-tip="Empty item slot. Click an item in your stash, or drag one here."></div>`).join('')}</div>
           ${t.actives.length || itemActs.length ? `<div class="actives">${t.actives.map((a, i) => `<button class="act ${a.auto ? 'auto' : ''} ${t.mana < a.def.mana ? 'nomana' : ''}" data-act="${i}"
-              data-tip="${esc(`${a.def.name} — ${a.def.desc} (${a.def.mana} mana, ${a.def.cd}s cooldown). Click to cast [${'FG'[i]}], right-click to toggle autocast.`)}">
+              data-tip="${esc(`${a.def.name} — ${a.def.desc} (${a.def.mana} mana, ${a.def.cd}s cooldown).${(() => { const v = [...describeEffect(a.def.effect || {}, now).matchAll(/\[\[(.+?)\]\]/g)].map((m) => m[1]); return v.length ? ` Now: ${v.join(', ')}.` : ''; })()} Click to cast [${'FG'[i]}], right-click to toggle autocast.`)}">
               ${pxi(`skill-${a.def.id}`, a.def.icon)}<span class="key">${'FG'[i]}</span><span class="mana">${a.def.mana}</span>
               <span class="cdsweep" style="--cd:${a.cd > 0 ? (a.cd / a.def.cd) * 360 : 0}deg"></span></button>`).join('')}${itemActs.map((a, i) => `<button class="act item-act r-${ITEMS[a.item.id].rarity} ${a.auto ? 'auto' : ''}" data-iact="${i}"
               data-tip="${esc(`${ITEMS[a.item.id].name}: ${describeSkill(a.proc)}`)}">
@@ -708,14 +716,26 @@ export class HUD {
     box.querySelectorAll('[data-perk]').forEach((b) => b.addEventListener('click', () => { g.command('perk', { tower: t.uid, perk: b.dataset.perk }); this.audio.upgrade(); }));
   }
 
+  // Spell damage bonus and spell crit, kept apart from attack damage: shown for towers
+  // whose abilities deal spell damage, or once something gives a spell bonus.
+  _spellStats(t) {
+    const s = t.stats;
+    const casts = (e) => e && (e.kind === 'multi' ? e.effects?.some(casts)
+      : (['spellDamage', 'chainSpell', 'zone'].includes(e.kind) || (e.kind === 'bolts' && !e.attack) || !!e.dot) && (e.flat || e.mult || e.dot));
+    const hasSpell = t.def.abilities.some((a) => casts(a.effect)) || t.def.actives?.some((a) => casts(a.effect)) || s.spell || s.spellCritMult;
+    if (!hasSpell) return '';
+    return `<div data-tip="Bonus to all spell damage from this tower, flat or attack-based."><span>Spell dmg</span><b>${pctSigned(s.spell)}</b></div>
+          <div data-tip="Spell crit: chance and damage multiplier. Multicrit applies to attacks only."><span>Spell crit</span><b>${Math.round(s.spellCrit * 100)}% ×${(1.5 + (s.spellCritMult || 0)).toFixed(1)}</b></div>`;
+  }
+
   // Stats that perks, items and buffs change but most towers leave at their neutral
   // value; a cell appears only once something moves it.
   _extraStats(s) {
     const pct = (v) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
     const cells = [
+      ['Dmg bonus', Math.abs(s.damageMult / s.levelMult - 1) > 0.005, pct(s.damageMult / s.levelMult - 1), 'Bonus to attack damage from perks, items, buffs and kills, on top of the level curve. Raises spells that scale off attack damage, not flat spell damage.'],
       ['Multicrit', s.multicrit > 1, `×${s.multicrit}`, 'Crits per attack can stack up to this many times.'],
       ['Targets', s.targets > 1, s.targets, 'Creeps hit per attack.'],
-      ['Spell', s.spell, pct(s.spell), `Spell damage. Spell crit ${Math.round(s.spellCrit * 100)}%.`],
       ['Trigger', s.trigger, pct(s.trigger), 'Chance bonus for every proc.'],
       ['Recharge', s.cdr, pct(s.cdr), 'Abilities recharge faster.'],
       ['Mana reg', s.manaRegen, pct(s.manaRegen), 'Mana regeneration.'],
@@ -799,7 +819,7 @@ export class HUD {
           ${good.length ? `<span>Strong vs</span><b class="good">${good.join(', ')}</b>` : ''}
           ${bad.length ? `<span>Weak vs</span><b class="bad">${bad.join(', ')}</b>` : ''}
         </div>
-        ${d.abilities.length || d.levelMods.length ? `<div style="margin-top:6px">${[...describeTowerMods(d), ...d.abilities.map(describeAbility)].map((l) => `<div>◆ ${esc(l)}</div>`).join('')}</div>` : ''}
+        ${d.abilities.length || d.levelMods.length ? `<div style="margin-top:6px">${[...describeTowerMods(d), ...d.abilities.map((a) => describeAbility(a))].map((l) => `<div>◆ ${esc(l)}</div>`).join('')}</div>` : ''}
         ${d.pending.length ? `<div class="bad" style="margin-top:4px">Not yet ported: ${esc(d.pending.join(', '))}</div>` : ''}
         ${(d.actives || []).map((a) => `<div style="margin-top:4px;color:#9fd0ff">${pxi(`skill-${a.id}`, a.icon)} <b>${esc(a.name)}</b> (active, ${a.mana} mana, ${a.cd}s): ${esc(a.desc)}</div>`).join('')}
         ${req}<div class="tt-lore">Original YouTD tower by ${esc(d.author)}.</div>`;
