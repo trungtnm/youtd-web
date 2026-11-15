@@ -15,35 +15,35 @@ export const AI_TOWER_MODELS = {
   },
   "Afflicted Obelisk": {
     "id": "ai/towers/t-afflicted-obelisk",
-    "yaw": 4.7124
+    "yaw": 0.7854
   },
   "Ancient Energy Converter": {
     "id": "ai/towers/t-ancient-energy-converter",
-    "yaw": 4.7124
+    "yaw": 3.927
   },
   "Annoyed Tree": {
     "id": "ai/towers/t-annoyed-tree",
-    "yaw": 1.5708
+    "yaw": 4.7124
   },
   "Arcane Storm": {
     "id": "ai/towers/t-arcane-storm",
-    "yaw": 4.7124
+    "yaw": 0.7854
   },
   "Area Roaster": {
     "id": "ai/towers/t-area-roaster",
-    "yaw": 4.7124
+    "yaw": 3.927
   },
   "Ash Geyser": {
     "id": "ai/towers/t-ash-geyser",
-    "yaw": 4.7124
+    "yaw": 5.4978
   },
   "Astral Lantern": {
     "id": "ai/towers/t-astral-lantern",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Astral Rift": {
     "id": "ai/towers/t-astral-rift",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Baby Plant": {
     "id": "ai/towers/t-baby-plant",
@@ -51,11 +51,11 @@ export const AI_TOWER_MODELS = {
   },
   "Baby Tuskin": {
     "id": "ai/towers/t-baby-tuskin",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Ball Lightning Accelerator": {
     "id": "ai/towers/t-ball-lightning-accelerator",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Basic Knowledge": {
     "id": "ai/towers/t-basic-knowledge",
@@ -63,15 +63,15 @@ export const AI_TOWER_MODELS = {
   },
   "Black Dragon Roost": {
     "id": "ai/towers/t-black-dragon-roost",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Black Rock Totem": {
     "id": "ai/towers/t-black-rock-totem",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Bomb Turret": {
     "id": "ai/towers/t-bomb-turret",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Bone Shrine": {
     "id": "ai/towers/t-bone-shrine",
@@ -79,7 +79,7 @@ export const AI_TOWER_MODELS = {
   },
   "Bonk, the Living Mountain": {
     "id": "ai/towers/t-bonk-the-living-mountain",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Broken Cage": {
     "id": "ai/towers/t-broken-cage",
@@ -91,7 +91,7 @@ export const AI_TOWER_MODELS = {
   },
   "Broken Fire Pit": {
     "id": "ai/towers/t-broken-fire-pit",
-    "yaw": 3.1416
+    "yaw": 2.618
   },
   "Broken Lightning Rod": {
     "id": "ai/towers/t-broken-lightning-rod",
@@ -99,19 +99,19 @@ export const AI_TOWER_MODELS = {
   },
   "Bronze Dragon Roost": {
     "id": "ai/towers/t-bronze-dragon-roost",
-    "yaw": 1.5708
+    "yaw": 5.7596
   },
   "Buried Soul": {
     "id": "ai/towers/t-buried-soul",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Burning Watchtower": {
     "id": "ai/towers/t-burning-watchtower",
-    "yaw": 0
+    "yaw": 4.7124
   },
   "Burrow": {
     "id": "ai/towers/t-burrow",
-    "yaw": 0
+    "yaw": 1.5708
   },
   "Caged Fire": {
     "id": "ai/towers/t-caged-fire",
@@ -119,39 +119,39 @@ export const AI_TOWER_MODELS = {
   },
   "Cenarion": {
     "id": "ai/towers/t-cenarion",
-    "yaw": 0
+    "yaw": 3.1416
   },
   "Chaining Storm": {
     "id": "ai/towers/t-chaining-storm",
-    "yaw": 4.7124
+    "yaw": 3.1416
   },
   "Chaos Warlock": {
     "id": "ai/towers/t-chaos-warlock",
-    "yaw": 1.5708
+    "yaw": 0.2618
   },
   "Charged Obelisk": {
     "id": "ai/towers/t-charged-obelisk",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Chilled Spire": {
     "id": "ai/towers/t-chilled-spire",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Cloud Warrior": {
     "id": "ai/towers/t-cloud-warrior",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Cloudy Temple of Absorption": {
     "id": "ai/towers/t-cloudy-temple-of-absorption",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Coconut Sapling": {
     "id": "ai/towers/t-coconut-sapling",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Coin Machine": {
     "id": "ai/towers/t-coin-machine",
-    "yaw": 0
+    "yaw": 3.1416
   },
   "Cold Obelisk": {
     "id": "ai/towers/t-cold-obelisk",
@@ -167,7 +167,7 @@ export const AI_TOWER_MODELS = {
   },
   "Crimson Wyrm": {
     "id": "ai/towers/t-crimson-wyrm",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Cruel Fire": {
     "id": "ai/towers/t-cruel-fire",
@@ -175,7 +175,7 @@ export const AI_TOWER_MODELS = {
   },
   "Cursed Grounds": {
     "id": "ai/towers/t-cursed-grounds",
-    "yaw": 0
+    "yaw": 0.7854
   },
   "Cute Small Spider": {
     "id": "ai/towers/t-cute-small-spider",
@@ -183,15 +183,15 @@ export const AI_TOWER_MODELS = {
   },
   "Dark Battery": {
     "id": "ai/towers/t-dark-battery",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Dark Fire Pit": {
     "id": "ai/towers/t-dark-fire-pit",
-    "yaw": 3.1416
+    "yaw": 0.7854
   },
   "Death Knight": {
     "id": "ai/towers/t-death-knight",
-    "yaw": 3.1416
+    "yaw": 0.5236
   },
   "Dimensional Flux Collector": {
     "id": "ai/towers/t-dimensional-flux-collector",
@@ -199,19 +199,19 @@ export const AI_TOWER_MODELS = {
   },
   "Dragon Sorcerer": {
     "id": "ai/towers/t-dragon-sorcerer",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Drake Whisperer": {
     "id": "ai/towers/t-drake-whisperer",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Dreadlord": {
     "id": "ai/towers/t-dreadlord",
-    "yaw": 0
+    "yaw": 3.1416
   },
   "Dutchman's Grave": {
     "id": "ai/towers/t-dutchmans-grave",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Dwarven Forgery": {
     "id": "ai/towers/t-dwarven-forgery",
@@ -219,7 +219,7 @@ export const AI_TOWER_MODELS = {
   },
   "Ebonfrost Crystal": {
     "id": "ai/towers/t-ebonfrost-crystal",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Embershell Turtle Hatchling": {
     "id": "ai/towers/t-embershell-turtle-hatchling",
@@ -227,7 +227,7 @@ export const AI_TOWER_MODELS = {
   },
   "Energy Junction": {
     "id": "ai/towers/t-energy-junction",
-    "yaw": 4.7124
+    "yaw": 5.4978
   },
   "Essence of Fury": {
     "id": "ai/towers/t-essence-of-fury",
@@ -235,19 +235,19 @@ export const AI_TOWER_MODELS = {
   },
   "Felweed": {
     "id": "ai/towers/t-felweed",
-    "yaw": 0
+    "yaw": 4.7124
   },
   "Fenced Flames": {
     "id": "ai/towers/t-fenced-flames",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Fiery Dog": {
     "id": "ai/towers/t-fiery-dog",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Fiery Pebble": {
     "id": "ai/towers/t-fiery-pebble",
-    "yaw": 4.7124
+    "yaw": 2.0944
   },
   "Fire Battery": {
     "id": "ai/towers/t-fire-battery",
@@ -255,15 +255,15 @@ export const AI_TOWER_MODELS = {
   },
   "Fire Star": {
     "id": "ai/towers/t-fire-star",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Firestorm Cell": {
     "id": "ai/towers/t-firestorm-cell",
-    "yaw": 4.7124
+    "yaw": 0.7854
   },
   "Fisherman": {
     "id": "ai/towers/t-fisherman",
-    "yaw": 1.5708
+    "yaw": 0.2618
   },
   "Forest Archer": {
     "id": "ai/towers/t-forest-archer",
@@ -271,27 +271,27 @@ export const AI_TOWER_MODELS = {
   },
   "Forest Protectress": {
     "id": "ai/towers/t-forest-protectress",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Forest Troll": {
     "id": "ai/towers/t-forest-troll",
-    "yaw": 0
+    "yaw": 3.1416
   },
   "Frost Root": {
     "id": "ai/towers/t-frost-root",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Frosty Rock": {
     "id": "ai/towers/t-frosty-rock",
-    "yaw": 4.7124
+    "yaw": 2.618
   },
   "Frozen Well": {
     "id": "ai/towers/t-frozen-well",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Garden of Eden": {
     "id": "ai/towers/t-garden-of-eden",
-    "yaw": 0
+    "yaw": 3.1416
   },
   "Gatling Gun": {
     "id": "ai/towers/t-gatling-gun",
@@ -299,15 +299,15 @@ export const AI_TOWER_MODELS = {
   },
   "Genis Sage": {
     "id": "ai/towers/t-genis-sage",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Geothermal Extractor": {
     "id": "ai/towers/t-geothermal-extractor",
-    "yaw": 4.7124
+    "yaw": 3.1416
   },
   "Glaive Master": {
     "id": "ai/towers/t-glaive-master",
-    "yaw": 0
+    "yaw": 0.7854
   },
   "Glowing Solar Orb": {
     "id": "ai/towers/t-glowing-solar-orb",
@@ -315,35 +315,35 @@ export const AI_TOWER_MODELS = {
   },
   "Gnoll Thunder Mage": {
     "id": "ai/towers/t-gnoll-thunder-mage",
-    "yaw": 4.7124
+    "yaw": 0.5236
   },
   "Goblin Stronghold": {
     "id": "ai/towers/t-goblin-stronghold",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Grab-o-Bot": {
     "id": "ai/towers/t-grab-o-bot",
-    "yaw": 4.7124
+    "yaw": 3.927
   },
   "Green Dragon Roost": {
     "id": "ai/towers/t-green-dragon-roost",
-    "yaw": 3.1416
+    "yaw": 0.7854
   },
   "Green Lightning": {
     "id": "ai/towers/t-green-lightning",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Greyfang": {
     "id": "ai/towers/t-greyfang",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Gryphon Rider": {
     "id": "ai/towers/t-gryphon-rider",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Hall of Souls": {
     "id": "ai/towers/t-hall-of-souls",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Harby": {
     "id": "ai/towers/t-harby",
@@ -351,23 +351,23 @@ export const AI_TOWER_MODELS = {
   },
   "Harpy Witch": {
     "id": "ai/towers/t-harpy-witch",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Haunted Rubble": {
     "id": "ai/towers/t-haunted-rubble",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Healing Obelisk": {
     "id": "ai/towers/t-healing-obelisk",
-    "yaw": 0
+    "yaw": 1.5708
   },
   "Helicopter Zone": {
     "id": "ai/towers/t-helicopter-zone",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Holy Energy": {
     "id": "ai/towers/t-holy-energy",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Ice Battery": {
     "id": "ai/towers/t-ice-battery",
@@ -375,23 +375,23 @@ export const AI_TOWER_MODELS = {
   },
   "Icy Core": {
     "id": "ai/towers/t-icy-core",
-    "yaw": 4.7124
+    "yaw": 3.927
   },
   "Icy Skulls": {
     "id": "ai/towers/t-icy-skulls",
-    "yaw": 4.7124
+    "yaw": 3.1416
   },
   "Icy Spirit": {
     "id": "ai/towers/t-icy-spirit",
-    "yaw": 0
+    "yaw": 0.2618
   },
   "Igloo": {
     "id": "ai/towers/t-igloo",
-    "yaw": 3.1416
+    "yaw": 1.0472
   },
   "Inexperienced Huntress": {
     "id": "ai/towers/t-inexperienced-huntress",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Inflamed Stone": {
     "id": "ai/towers/t-inflamed-stone",
@@ -399,31 +399,31 @@ export const AI_TOWER_MODELS = {
   },
   "Initiate Elementalist": {
     "id": "ai/towers/t-initiate-elementalist",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "It": {
     "id": "ai/towers/t-it",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Jungle Stalker": {
     "id": "ai/towers/t-jungle-stalker",
-    "yaw": 1.5708
+    "yaw": 4.7124
   },
   "Kraken": {
     "id": "ai/towers/t-kraken",
-    "yaw": 3.1416
+    "yaw": 1.5708
   },
   "Lesser Astral Defender": {
     "id": "ai/towers/t-lesser-astral-defender",
-    "yaw": 0
+    "yaw": 4.7124
   },
   "Lesser Dark Defender": {
     "id": "ai/towers/t-lesser-dark-defender",
-    "yaw": 3.1416
+    "yaw": 1.5708
   },
   "Lesser Elemental Ghost": {
     "id": "ai/towers/t-lesser-elemental-ghost",
-    "yaw": 0
+    "yaw": 0.7854
   },
   "Lesser Flamy Defender": {
     "id": "ai/towers/t-lesser-flamy-defender",
@@ -435,7 +435,7 @@ export const AI_TOWER_MODELS = {
   },
   "Lesser Iron Defender": {
     "id": "ai/towers/t-lesser-iron-defender",
-    "yaw": 0
+    "yaw": 3.927
   },
   "Lesser Natural Defender": {
     "id": "ai/towers/t-lesser-natural-defender",
@@ -443,7 +443,7 @@ export const AI_TOWER_MODELS = {
   },
   "Lesser Priest": {
     "id": "ai/towers/t-lesser-priest",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Lesser Skeletal Mage": {
     "id": "ai/towers/t-lesser-skeletal-mage",
@@ -451,15 +451,15 @@ export const AI_TOWER_MODELS = {
   },
   "Lesser Storm Defender": {
     "id": "ai/towers/t-lesser-storm-defender",
-    "yaw": 0
+    "yaw": 4.7124
   },
   "Lesser Wolves Den": {
     "id": "ai/towers/t-lesser-wolves-den",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Library of Alexandria": {
     "id": "ai/towers/t-library-of-alexandria",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Lich King": {
     "id": "ai/towers/t-lich-king",
@@ -467,7 +467,7 @@ export const AI_TOWER_MODELS = {
   },
   "Lightning Eye": {
     "id": "ai/towers/t-lightning-eye",
-    "yaw": 0
+    "yaw": 4.7124
   },
   "Lightning Generator": {
     "id": "ai/towers/t-lightning-generator",
@@ -475,7 +475,7 @@ export const AI_TOWER_MODELS = {
   },
   "Lightning Totem": {
     "id": "ai/towers/t-lightning-totem",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Little Phoenix": {
     "id": "ai/towers/t-little-phoenix",
@@ -483,7 +483,7 @@ export const AI_TOWER_MODELS = {
   },
   "Living Volcano": {
     "id": "ai/towers/t-living-volcano",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Lunar Emitter": {
     "id": "ai/towers/t-lunar-emitter",
@@ -491,11 +491,11 @@ export const AI_TOWER_MODELS = {
   },
   "Lunar Sentinel": {
     "id": "ai/towers/t-lunar-sentinel",
-    "yaw": 0
+    "yaw": 0.2618
   },
   "Magic Battery": {
     "id": "ai/towers/t-magic-battery",
-    "yaw": 4.7124
+    "yaw": 3.927
   },
   "Magic Mushroom": {
     "id": "ai/towers/t-magic-mushroom",
@@ -503,7 +503,7 @@ export const AI_TOWER_MODELS = {
   },
   "Magna Warrior": {
     "id": "ai/towers/t-magna-warrior",
-    "yaw": 1.5708
+    "yaw": 0.7854
   },
   "Mana-Touched Drake": {
     "id": "ai/towers/t-mana-touched-drake",
@@ -519,27 +519,27 @@ export const AI_TOWER_MODELS = {
   },
   "Militia Watchtower": {
     "id": "ai/towers/t-militia-watchtower",
-    "yaw": 0
+    "yaw": 3.1416
   },
   "Miner": {
     "id": "ai/towers/t-miner",
-    "yaw": 1.5708
+    "yaw": 3.4034
   },
   "Minor Magic Ruin": {
     "id": "ai/towers/t-minor-magic-ruin",
-    "yaw": 4.7124
+    "yaw": 3.1416
   },
   "Mister Fireflies": {
     "id": "ai/towers/t-mister-fireflies",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Monolith of Chaos": {
     "id": "ai/towers/t-monolith-of-chaos",
-    "yaw": 4.7124
+    "yaw": 4.1888
   },
   "Morphling": {
     "id": "ai/towers/t-morphling",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Mossy Acid Sprayer": {
     "id": "ai/towers/t-mossy-acid-sprayer",
@@ -547,19 +547,19 @@ export const AI_TOWER_MODELS = {
   },
   "Mud Golem": {
     "id": "ai/towers/t-mud-golem",
-    "yaw": 0
+    "yaw": 3.1416
   },
   "Nature Sprites": {
     "id": "ai/towers/t-nature-sprites",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Necromantic Altar": {
     "id": "ai/towers/t-necromantic-altar",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Nortrom the Silencer": {
     "id": "ai/towers/t-nortrom-the-silencer",
-    "yaw": 1.5708
+    "yaw": 3.1416
   },
   "Nuclear Missile Launcher": {
     "id": "ai/towers/t-nuclear-missile-launcher",
@@ -571,11 +571,11 @@ export const AI_TOWER_MODELS = {
   },
   "Owl of Wisdom": {
     "id": "ai/towers/t-owl-of-wisdom",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Particle Accelerator": {
     "id": "ai/towers/t-particle-accelerator",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Phantom": {
     "id": "ai/towers/t-phantom",
@@ -591,11 +591,11 @@ export const AI_TOWER_MODELS = {
   },
   "Poison Battery": {
     "id": "ai/towers/t-poison-battery",
-    "yaw": 4.7124
+    "yaw": 3.927
   },
   "Polar Bear Cub": {
     "id": "ai/towers/t-polar-bear-cub",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Portal to Swine Purgatory": {
     "id": "ai/towers/t-portal-to-swine-purgatory",
@@ -603,35 +603,35 @@ export const AI_TOWER_MODELS = {
   },
   "Prince of Lightning": {
     "id": "ai/towers/t-prince-of-lightning",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Princess of Light": {
     "id": "ai/towers/t-princess-of-light",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Razorboar Thornweaver": {
     "id": "ai/towers/t-razorboar-thornweaver",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Red Ball Lightning": {
     "id": "ai/towers/t-red-ball-lightning",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Regenerating Well": {
     "id": "ai/towers/t-regenerating-well",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Rooted Chasm": {
     "id": "ai/towers/t-rooted-chasm",
-    "yaw": 4.7124
+    "yaw": 3.4034
   },
   "Rotted Flashing Grave": {
     "id": "ai/towers/t-rotted-flashing-grave",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Rowing Boat": {
     "id": "ai/towers/t-rowing-boat",
-    "yaw": 4.7124
+    "yaw": 3.1416
   },
   "Ruined Monolith": {
     "id": "ai/towers/t-ruined-monolith",
@@ -639,19 +639,19 @@ export const AI_TOWER_MODELS = {
   },
   "Ruined Storm Cap": {
     "id": "ai/towers/t-ruined-storm-cap",
-    "yaw": 4.7124
+    "yaw": 3.927
   },
   "Ruined Sun Pedestal": {
     "id": "ai/towers/t-ruined-sun-pedestal",
-    "yaw": 3.1416
+    "yaw": 4.7124
   },
   "Ruined Wind Tower": {
     "id": "ai/towers/t-ruined-wind-tower",
-    "yaw": 4.7124
+    "yaw": 4.4506
   },
   "Rundown Iron Sentry": {
     "id": "ai/towers/t-rundown-iron-sentry",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Sacred Altar": {
     "id": "ai/towers/t-sacred-altar",
@@ -659,7 +659,7 @@ export const AI_TOWER_MODELS = {
   },
   "Sacrificial Lamb": {
     "id": "ai/towers/t-sacrificial-lamb",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Safiron's Cold Grave": {
     "id": "ai/towers/t-safirons-cold-grave",
@@ -671,7 +671,7 @@ export const AI_TOWER_MODELS = {
   },
   "Sea Turtle": {
     "id": "ai/towers/t-sea-turtle",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Servant of the Twin Flames": {
     "id": "ai/towers/t-servant-of-the-twin-flames",
@@ -679,7 +679,7 @@ export const AI_TOWER_MODELS = {
   },
   "Sewer Connection": {
     "id": "ai/towers/t-sewer-connection",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Shadow": {
     "id": "ai/towers/t-shadow",
@@ -687,27 +687,27 @@ export const AI_TOWER_MODELS = {
   },
   "Shaman": {
     "id": "ai/towers/t-shaman",
-    "yaw": 1.5708
+    "yaw": 1.0472
   },
   "Shard of Souls": {
     "id": "ai/towers/t-shard-of-souls",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Silver Knight": {
     "id": "ai/towers/t-silver-knight",
-    "yaw": 4.7124
+    "yaw": 6.0214
   },
   "Skink": {
     "id": "ai/towers/t-skink",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Small Brazier": {
     "id": "ai/towers/t-small-brazier",
-    "yaw": 4.7124
+    "yaw": 1.5708
   },
   "Small Bug Nest": {
     "id": "ai/towers/t-small-bug-nest",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Small Cactus": {
     "id": "ai/towers/t-small-cactus",
@@ -719,15 +719,15 @@ export const AI_TOWER_MODELS = {
   },
   "Small Frost Fire": {
     "id": "ai/towers/t-small-frost-fire",
-    "yaw": 3.1416
+    "yaw": 1.5708
   },
   "Small Frozen Mushroom": {
     "id": "ai/towers/t-small-frozen-mushroom",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Small Ice Mine": {
     "id": "ai/towers/t-small-ice-mine",
-    "yaw": 4.7124
+    "yaw": 3.1416
   },
   "Small Light": {
     "id": "ai/towers/t-small-light",
@@ -735,15 +735,15 @@ export const AI_TOWER_MODELS = {
   },
   "Small Pocket Rocket": {
     "id": "ai/towers/t-small-pocket-rocket",
-    "yaw": 4.7124
+    "yaw": 3.1416
   },
   "Small Ray Blaster": {
     "id": "ai/towers/t-small-ray-blaster",
-    "yaw": 4.7124
+    "yaw": 3.1416
   },
   "Small Serpent Ward": {
     "id": "ai/towers/t-small-serpent-ward",
-    "yaw": 4.7124
+    "yaw": 4.9742
   },
   "Small Torch": {
     "id": "ai/towers/t-small-torch",
@@ -751,7 +751,7 @@ export const AI_TOWER_MODELS = {
   },
   "Sniper": {
     "id": "ai/towers/t-sniper",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Snowy Pebble": {
     "id": "ai/towers/t-snowy-pebble",
@@ -759,7 +759,7 @@ export const AI_TOWER_MODELS = {
   },
   "Solar Collector": {
     "id": "ai/towers/t-solar-collector",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Solar Emitter": {
     "id": "ai/towers/t-solar-emitter",
@@ -771,7 +771,7 @@ export const AI_TOWER_MODELS = {
   },
   "Soul Vault": {
     "id": "ai/towers/t-soul-vault",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Soulflame Device": {
     "id": "ai/towers/t-soulflame-device",
@@ -783,7 +783,7 @@ export const AI_TOWER_MODELS = {
   },
   "Spider Queen": {
     "id": "ai/towers/t-spider-queen",
-    "yaw": 1.5708
+    "yaw": 3.1416
   },
   "Star Gazer": {
     "id": "ai/towers/t-star-gazer",
@@ -791,7 +791,7 @@ export const AI_TOWER_MODELS = {
   },
   "Storm Battery": {
     "id": "ai/towers/t-storm-battery",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Storm Coil": {
     "id": "ai/towers/t-storm-coil",
@@ -799,31 +799,31 @@ export const AI_TOWER_MODELS = {
   },
   "Storm Focus": {
     "id": "ai/towers/t-storm-focus",
-    "yaw": 0
+    "yaw": 2.3562
   },
   "Stormy Dog": {
     "id": "ai/towers/t-stormy-dog",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Sun Crusader": {
     "id": "ai/towers/t-sun-crusader",
-    "yaw": 3.1416
+    "yaw": 0.5236
   },
   "Taita, The Hermit": {
     "id": "ai/towers/t-taita-the-hermit",
-    "yaw": 0
+    "yaw": 0.7854
   },
   "Teacher": {
     "id": "ai/towers/t-teacher",
-    "yaw": 1.5708
+    "yaw": 0.2618
   },
   "Tentacle Spawn": {
     "id": "ai/towers/t-tentacle-spawn",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "The Conduit": {
     "id": "ai/towers/t-the-conduit",
-    "yaw": 4.7124
+    "yaw": 3.927
   },
   "The Council of Demons": {
     "id": "ai/towers/t-the-council-of-demons",
@@ -839,27 +839,27 @@ export const AI_TOWER_MODELS = {
   },
   "The Furnace": {
     "id": "ai/towers/t-the-furnace",
-    "yaw": 4.7124
+    "yaw": 3.1416
   },
   "The Omnislasher": {
     "id": "ai/towers/t-the-omnislasher",
-    "yaw": 0
+    "yaw": 4.1888
   },
   "The Steam Engine": {
     "id": "ai/towers/t-the-steam-engine",
-    "yaw": 3.1416
+    "yaw": 0
   },
   "Thief Apprentice": {
     "id": "ai/towers/t-thief-apprentice",
-    "yaw": 1.5708
+    "yaw": 0.7854
   },
   "Tidewater Stream": {
     "id": "ai/towers/t-tidewater-stream",
-    "yaw": 3.1416
+    "yaw": 4.7124
   },
   "Time Manipulator": {
     "id": "ai/towers/t-time-manipulator",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Timevault": {
     "id": "ai/towers/t-timevault",
@@ -871,7 +871,7 @@ export const AI_TOWER_MODELS = {
   },
   "Tiny Storm Lantern": {
     "id": "ai/towers/t-tiny-storm-lantern",
-    "yaw": 3.1416
+    "yaw": 4.7124
   },
   "Tombstone": {
     "id": "ai/towers/t-tombstone",
@@ -883,43 +883,43 @@ export const AI_TOWER_MODELS = {
   },
   "Tree Stump": {
     "id": "ai/towers/t-tree-stump",
-    "yaw": 0
+    "yaw": 1.8326
   },
   "Tundra Stalker": {
     "id": "ai/towers/t-tundra-stalker",
-    "yaw": 0
+    "yaw": 6.0214
   },
   "Undisturbed Crypt": {
     "id": "ai/towers/t-undisturbed-crypt",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Valor": {
     "id": "ai/towers/t-valor",
-    "yaw": 1.5708
+    "yaw": 0.2618
   },
   "Village Witch": {
     "id": "ai/towers/t-village-witch",
-    "yaw": 3.1416
+    "yaw": 0.2618
   },
   "Void Drake": {
     "id": "ai/towers/t-void-drake",
-    "yaw": 0
+    "yaw": 4.9742
   },
   "Vulshok, the Berserker": {
     "id": "ai/towers/t-vulshok-the-berserker",
-    "yaw": 1.5708
+    "yaw": 0.2618
   },
   "Warrior of Light": {
     "id": "ai/towers/t-warrior-of-light",
-    "yaw": 0
+    "yaw": 4.1888
   },
   "Wild Warbeast": {
     "id": "ai/towers/t-wild-warbeast",
-    "yaw": 0
+    "yaw": 4.7124
   },
   "Witch Doctor": {
     "id": "ai/towers/t-witch-doctor",
-    "yaw": 1.5708
+    "yaw": 0.5236
   },
   "Wooden Trap": {
     "id": "ai/towers/t-wooden-trap",
@@ -927,23 +927,23 @@ export const AI_TOWER_MODELS = {
   },
   "Xeno Research Facility": {
     "id": "ai/towers/t-xeno-research-facility",
-    "yaw": 4.7124
+    "yaw": 0
   },
   "Ymir": {
     "id": "ai/towers/t-ymir",
-    "yaw": 1.5708
+    "yaw": 0
   },
   "Young Northern Troll": {
     "id": "ai/towers/t-young-northern-troll",
-    "yaw": 1.5708
+    "yaw": 1.0472
   },
   "Zealot": {
     "id": "ai/towers/t-zealot",
-    "yaw": 1.5708
+    "yaw": 0.7854
   },
   "Zeus": {
     "id": "ai/towers/t-zeus",
-    "yaw": 0
+    "yaw": 4.1888
   }
 };
 

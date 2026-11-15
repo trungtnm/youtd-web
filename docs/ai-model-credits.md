@@ -9,8 +9,17 @@ All 235 models were made for this project; no third-party art is included:
 
 - Concept images: generated for this project with an OpenAI image model
   (`gpt-image-2`), from prompts written per tower family and one shared style sheet.
-- 3D: [TRELLIS](https://github.com/microsoft/TRELLIS) (MIT licence, Microsoft) image-to-3D,
-  run locally, then compressed with glTF-Transform (meshopt, WebP textures at most 512 px).
+  The same model then drew extra views of each approved concept (left, back and right
+  sides; back only for wide-winged flyers) so the hidden sides are drawn, not guessed.
+- 3D: [TRELLIS](https://github.com/microsoft/TRELLIS) (MIT licence, Microsoft), run
+  locally, built from all views of a family at once (multi-image conditioning), then
+  compressed with glTF-Transform (meshopt, WebP textures at most 512 px). Three families
+  keep an earlier build from the concept alone, which kept their main features better.
+- Held weapons: for characters with a staff, sword, hammer or similar, the body was
+  drawn and built without the weapon and the weapon on its own; the two are joined at
+  the hand with [Blender](https://www.blender.org) (headless), so thin shafts keep
+  their shape.
+- Facing: each model's front is found by matching renders against the drawn views.
 - Icons: the concept images with their flat background cut out.
 
 Every tier of a tower family shares its family's model. The AI creep models are
