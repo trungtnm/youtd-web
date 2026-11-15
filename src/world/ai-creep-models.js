@@ -147,7 +147,9 @@ export const AI_CREEP_MODELS = {
   }
 };
 
-// Race -> category -> how the creep attacks the crystal, as CREEP_ATTACK_STYLE.
+// Race -> category -> how the creep attacks the crystal after leaking: 'melee' walks
+// up and strikes; { bolt, shot } stands back and fires ('gun' a fast tracer, 'magic' an
+// orb on an arc).
 export const AI_CREEP_ATTACK_STYLE = {
   "undead": {
     "mass": "melee",

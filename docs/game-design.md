@@ -80,8 +80,8 @@ towers. There is no tower limit, but untrained and unequipped towers are weak.
   A creep that enters them damages the portal at once and leaves the simulation:
   towers cannot hit it there, and it drops nothing and grants no experience. The
   view then shows it attacking the crystal briefly before a beam from the crystal
-  destroys it: melee models walk up and strike, ranged ones (`CREEP_ATTACK_STYLE`
-  in `src/data/model-map.js`) fire from the edge of the zone, gun-wielding soldiers
+  destroys it: melee models walk up and strike, ranged ones (`AI_CREEP_ATTACK_STYLE`
+  in `src/world/ai-creep-models.js`) fire from the edge of the zone, gun-wielding soldiers
   with fast tracers and casters with glowing orbs. The leak point is 103 tiles along the ground path.
 - Races: undead, brute, humanoid, arcane, feral. Armor: hide, chain, plate,
   spirit, divine, bare (see the damage matrix in `constants.js`).

@@ -1,5 +1,6 @@
-// Loads curated models (public/models/*.glb, see src/data/model-map.js), fits
-// them to the space a procedural model would take, and drives their clips.
+// Loads the AI tower and creep models (public/models/ai/, see ai-models.js and
+// ai-creep-models.js), fits them to the space a procedural model would take, and
+// drives their clips.
 // Towers stand on the pedestal, face their target, idle and swing on attack.
 // Creeps walk (or fly) with a clip that speeds up and slows with the creep.
 // Files load on first use; until then the procedural model stands in.

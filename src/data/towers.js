@@ -6,10 +6,8 @@
 import { RARITIES } from './constants.js';
 import { YT_TOWERS } from './youtd/generated.js';
 import { mapMods, describeLevelMods } from './youtd/mods.js';
-import { TOWER_ICON_MAP, iconUrl, towerPixelIcon } from './icon-map.js';
-import { TOWER_MODEL_MAP } from './model-map.js';
-import { MESHY_TOWER_MODELS } from './model-library.js';
-import { describeSkill, describeStatMod } from './tower-skills.js';
+import { towerPixelIcon } from './pixel-cells.js';
+import { describeSkill, describeStatMod, nowTag } from './tower-skills.js';
 import { TOWER_PORTS } from './youtd/tower-ports.js';
 import { shotKindFor, SHOT_SPEED } from './shot-kinds.js';
 
@@ -48,8 +46,6 @@ for (const [famNum, rows] of byFamily) {
   const fid = `f${famNum}`;
   const head = rows[0];
   const shot = shotKindFor(head); // every tier of a family throws the same kind
-  const glbSpec = TOWER_MODEL_MAP[head.name] ?? MESHY_TOWER_MODELS[head.name];
-  const glb = glbSpec ? (typeof glbSpec === 'string' ? { id: glbSpec } : glbSpec) : undefined;
   FAMILIES[fid] = { id: fid, element: head.element, rarity: head.rarity, tiers: [], names: rows.map((r) => r.name) };
   rows.forEach((row, t) => {
     const abilities = [];
@@ -83,7 +79,7 @@ for (const [famNum, rows] of byFamily) {
       targets: row.target.includes('SIZE_AIR') ? 'air' : row.target.includes('SIZE_') ? 'ground' : 'all',
       projectile: row.lightning ? 'lightning' : PROJECTILES[row.element], arc: row.arc >= 0.3,
       shot: row.lightning ? null : shot, shotSpeed: row.lightning ? undefined : SHOT_SPEED[shot],
-      model: pickBy(MODELS[row.element], famNum), glb, icon: iconUrl(TOWER_ICON_MAP[head.name]), pixel: towerPixelIcon(head.name),
+      model: pickBy(MODELS[row.element], famNum), pixel: towerPixelIcon(head.name),
       lore: `${RARITIES[row.rarity].name} ${row.element} tower by ${row.author}.`,
     };
     FAMILIES[fid].tiers.push(id);
@@ -105,7 +101,8 @@ export const nextTier = (towerId) => {
 export const revealsInvisible = (def) => def.abilities.some((a) => a.type === 'reveal');
 export const REVEAL_FAMILIES = Object.keys(FAMILIES).filter((fid) => revealsInvisible(TOWERS[FAMILIES[fid].tiers[0]]));
 
-export function describeAbility(a) {
+export function describeAbility(a, now) {
+  if (typeof now !== 'function') now = null; // tolerate .map(describeAbility)
   const p = (x) => `${Math.round(x * 100)}%`;
   switch (a.type) {
     case 'splash': return `Splash: ${a.rings.map((r) => `${p(r.pct)} within ${r.radius.toFixed(1)}`).join(', ')}.`;
@@ -115,8 +112,8 @@ export function describeAbility(a) {
     case 'crit': return `Critical strike: ${p(a.chance)} chance for x${a.mult.toFixed(2)} damage.`;
     case 'slow': return `Slows by ${p(a.pct)} for ${a.dur}s.`;
     case 'stun': return `${p(a.chance)} chance to stun for ${a.dur}s.`;
-    case 'aura': if (a.selfOnly) return `This tower gains ${describeStatMod(a.stat, a.value)}${a.valuePerLevel ? ` (${describeStatMod(a.stat, a.valuePerLevel)} per level)` : ''}${a.minLevel ? `, from level ${a.minLevel}` : ''}.`;
-      return `Aura: ${a.element ? `${a.element} ` : ''}${a.rarities ? `${a.rarities.join('/')} ` : ''}towers within ${(+a.radius).toFixed(1)} gain ${describeStatMod(a.stat, a.value)}${a.valuePerLevel ? ` (${describeStatMod(a.stat, a.valuePerLevel)} per level)` : ''}${a.minLevel ? `, from level ${a.minLevel}` : ''}.`;
+    case 'aura': if (a.selfOnly) return `This tower gains ${describeStatMod(a.stat, a.value)}${a.valuePerLevel ? ` (${describeStatMod(a.stat, a.valuePerLevel)} per level)${nowTag(now?.(a)?.value)}` : ''}${a.minLevel ? `, from level ${a.minLevel}` : ''}.`;
+      return `Aura: ${a.element ? `${a.element} ` : ''}${a.rarities ? `${a.rarities.join('/')} ` : ''}towers within ${(+a.radius).toFixed(1)} gain ${describeStatMod(a.stat, a.value)}${a.valuePerLevel ? ` (${describeStatMod(a.stat, a.valuePerLevel)} per level)${nowTag(now?.(a)?.value)}` : ''}${a.minLevel ? `, from level ${a.minLevel}` : ''}.`;
     case 'creepAura': {
       const parts = [];
       if (a.slow) parts.push(`slowed ${p(a.slow)}`);
@@ -131,7 +128,7 @@ export function describeAbility(a) {
     case 'attackOverride': return `Attack type becomes ${a.attack}${a.minLevel ? ` from level ${a.minLevel}` : ''}.`;
     case 'manaPerAttack': return `${a.cost ? `Each attack costs ${a.cost} mana and stops when empty` : ''}${a.cost && a.gain ? '; ' : ''}${a.gain ? `each attack restores ${a.gain} mana` : ''}.`;
     case 'levelBonus': return `At level ${a.level}: ${Object.entries(a.mods).map(([k, v]) => describeStatMod(k, v)).join(', ')}.`;
-    case 'proc': case 'charge': return describeSkill(a);
+    case 'proc': case 'charge': return describeSkill(a, now);
     default: return a.desc || a.type;
   }
 }

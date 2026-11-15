@@ -1,24 +1,21 @@
-// Procedural models for towers and creeps. Everything is built from primitives so
-// the game ships without external assets; bloom does the heavy lifting on glow.
+// Tower and creep models: the AI model set (see glb-models.js), plus the procedural
+// dais, ornaments and stand-ins built from primitives; bloom does the heavy lifting
+// on glow.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ELEMENTS, RARITIES, RACES } from '../data/constants.js';
 import { attachTowerGlb, attachCreepGlb, prepareCreepGlb, loadGlb } from './glb-models.js';
-import { CREEP_MODEL_MAP, CREEP_ATTACK_STYLE } from '../data/model-map.js';
 import { AI_TOWER_MODELS } from './ai-models.js';
 import { AI_CREEP_MODELS, AI_CREEP_ATTACK_STYLE } from './ai-creep-models.js';
 import { FAMILIES } from '../data/towers.js';
 
-// The AI set (public/models/ai/: one model per tower family, one per creep race and
-// category) takes precedence over the low-poly models (src/data/model-map.js), which
-// only fill slots it lacks; the dev gallery turns it off to compare the two. Models
-// already built keep the set they were built with.
-let aiModels = true;
-export function setAiModels(on) { aiModels = !!on; }
+// Towers and creeps use the AI model set (public/models/ai/: one model per tower
+// family, one per creep race and category); the procedural builders below only stand
+// in for a tower without one.
 
 // AI towers are often wide (buildings, beasts); let them overhang the dais a little
-// more than the low-poly models so they are not squashed flat by the width limit.
+// so they are not squashed flat by the width limit.
 const AI_STATIC_R = 1.55;
 const AI_LOADING_MUZZLE = 1.6; // muzzle height while an AI tower model loads
 
@@ -30,8 +27,8 @@ export function preloadTowerModel(def) {
 }
 function towerGlbSpec(def) {
   const family = FAMILIES[def.family]?.names[0];
-  const ai = aiModels && AI_TOWER_MODELS[family];
-  return ai ? { id: ai.id, yaw: ai.yaw, staticR: AI_STATIC_R, ai: true } : def.glb;
+  const ai = AI_TOWER_MODELS[family];
+  return ai ? { id: ai.id, yaw: ai.yaw, staticR: AI_STATIC_R, ai: true } : null;
 }
 
 const matCache = new Map();
@@ -758,28 +755,18 @@ const creepKind = (creep) => (creep.air ? 'air'
       : creep.size === 'champion' ? 'champion' : 'normal');
 const CATEGORIES = ['mass', 'normal', 'champion', 'air', 'boss'];
 
-// Looks a category up in a race's slot map. The low-poly map has
-// three keys (ground, air, boss); the AI map has five, where mass and champion fall
-// back to normal.
+// Looks a category up in a race's slot map; mass and champion fall back to normal.
 const slotOf = (kinds, kind) => kinds?.[kind]
-  ?? (kind === 'air' || kind === 'boss' ? undefined : kinds?.[kind === 'normal' ? 'ground' : 'normal'] ?? kinds?.ground);
+  ?? (kind === 'air' || kind === 'boss' ? undefined : kinds?.normal);
 
-// The model and crystal attack for a creep: the AI set when on and it has the slot,
-// else the low-poly set.
+// The AI model and crystal attack for a creep.
 function creepSlot(creep) {
   const kind = creepKind(creep);
-  const ai = aiModels && slotOf(AI_CREEP_MODELS[creep.race], kind);
-  if (ai) {
-    // AI models have no clips; they move as rigid bodies by gait and category.
-    const style = slotOf(AI_CREEP_ATTACK_STYLE[creep.race], kind);
-    return { spec: { ...ai, cat: kind }, style };
-  }
-  const v = slotOf(CREEP_MODEL_MAP[creep.race], kind);
-  const style = slotOf(CREEP_ATTACK_STYLE[creep.race], kind);
-  return { spec: v ? (typeof v === 'string' ? { id: v } : v) : null, style };
+  const ai = slotOf(AI_CREEP_MODELS[creep.race], kind);
+  return { spec: ai ? { ...ai, cat: kind } : null, style: slotOf(AI_CREEP_ATTACK_STYLE[creep.race], kind) };
 }
 
-// 'melee' or { bolt: color } for the creep's model (see CREEP_ATTACK_STYLE).
+// 'melee' or { bolt: color } for the creep's model (see AI_CREEP_ATTACK_STYLE).
 export function creepAttackStyle(creep) {
   return creepSlot(creep).style || 'melee';
 }

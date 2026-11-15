@@ -7,7 +7,7 @@ import { YT_ITEMS } from './youtd/generated.js';
 import { mapMods, baseMods, describeLevelMods, modLabel, isFlatMod } from './youtd/mods.js';
 import { describeSkill } from './tower-skills.js';
 import { ITEM_PORTS } from './youtd/item-ports.js';
-import { ITEM_ICON_MAP, iconUrl, itemPixelIcon } from './icon-map.js';
+import { itemPixelIcon } from './pixel-cells.js';
 
 // Consumable effects, re-implemented from the YouTD 2 scripts. Food-cap items
 // are converted to gold because this game has no tower limit.
@@ -33,7 +33,7 @@ for (const row of YT_ITEMS) {
   if (kind === 'equip' && row.script && !port && !pending.length) pending.push('Special effect');
   ITEMS[`i${row.id}`] = {
     id: `i${row.id}`, ytId: row.id, name: row.name, author: row.author, rarity: row.rarity, kind,
-    cost: row.cost, reqWave: row.reqWave, icon: iconUrl(ITEM_ICON_MAP[row.name]), pixel: itemPixelIcon(row.name),
+    cost: row.cost, reqWave: row.reqWave, pixel: itemPixelIcon(row.name),
     levelMods, mods: baseMods(levelMods), pending,
     effect: kind === 'consumable' ? CONSUMABLES[row.script] || {} : undefined,
     procs: port?.procs, aura: port?.aura, reveal: port?.reveal,

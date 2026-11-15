@@ -27,12 +27,9 @@ node tools/carry-bench.js  # rank every tower as a single carry vs boss/mass/air
 npm run bench          # render benchmark in headless Chrome; needs npm run dev running (FINISH=1 adds GPU wait; AB_ON/AB_OFF A/B a change in one page)
 node tools/perf-stutter.mjs  # frame-time spread, CPU profile and GPU time over towers plus overlapping waves; needs npm run dev
 npm run import:youtd   # regenerate src/data/youtd/generated.js from third_party/youtd2
-GAME_ICONS_DIR=/path/to/game-icons npm run import:icons  # copy curated icons, regenerate docs/icon-credits.md
 PIXEL_ATLAS_DIR=/path/to/pixel-atlas npm run import:pixel-icons  # build the pixel icon atlas, regenerate docs/pixel-icon-credits.md
-npm run import:models  # download/compress curated tower and creep models, regenerate docs/model-credits.md
 npm run import:ai      # copy the reviewed AI tower models and icons, regenerate src/world/ai-models.js and docs/ai-model-credits.md
 npm run import:ai-creeps  # copy the reviewed AI creep models (triangle budget per category), regenerate src/world/ai-creep-models.js and docs/ai-creep-credits.md
-MESHY_API_KEY=... MESHY_MAX=5 npm run import:models  # also generate up to 5 missing tower models with Meshy (costs credits)
 ```
 
 Balance bot options are environment variables:
@@ -65,12 +62,8 @@ results vary by ±15 waves.
 - New tower or item mechanics belong in the ability engine
   (`src/sim/abilities.js`, `applyEffect`) as reusable effect kinds, then get
   used from data (`src/data/youtd/tower-ports.js`).
-- Tower family and item icons are curated in `src/data/icon-map.js` (one
-  game-icons.net icon per family and item, matching the name). After editing it,
-  run `npm run import:icons` with `GAME_ICONS_DIR` set to a clone of
-  github.com/game-icons/icons; `public/icons/gi/` and `docs/icon-credits.md` are
-  generated.
-- The default pixel-art icons are curated in `src/data/pixel-icon-map.js`
+- Tower icons are cut out of each family's AI concept art (`public/icons/ai/`).
+- Item and interface pixel-art icons are curated in `src/data/pixel-icon-map.js`
   (Pixel Art Atlas row index per family and item, CC0). Towers and items are
   separate maps because a tower and an item can share a name. Sprites are not
   tinted, so pick tower sprites in the element's colors. Rebuild with
@@ -82,23 +75,18 @@ results vary by ±15 waves.
   (`perk-brutal`, `skill-lunargrace`). Render them with `pxi(key, symbol)` from
   `src/ui/util.js`, or `<i class="pxi pxi-key">symbol</i>` in static HTML; the
   symbol shows when the key has no sprite, so a new perk or ability works before
-  it gets one. Pixel-art icons are always on (no setting).
-- Tower models are curated in `src/data/model-map.js` (Poly Pizza ids, CC0,
-  CC-BY or CC-BY-SA only, keyed by the family's first tier name). `npm run import:models`
-  downloads and compresses them; `public/models/`, `src/data/model-library.js`
-  and `docs/model-credits.md` are generated. Families without a model use the
-  procedural builders in `src/world/models.js`. Creep models per race are in
-  `CREEP_MODEL_MAP` and must be animated (walk or fly clip). Families without a
-  free model can get a Meshy model from a prompt in `tools/meshy-prompts.mjs`.
-  Review picks at `/gallery.html` on the dev server (every tower family and
-  creep): static T-pose characters and props that shrink to nothing look broken.
-- Towers default to the AI model set (one model per family, every tier shares it):
-  concept art from an OpenAI image model, 3D by TRELLIS. `npm run import:ai` copies
+  it gets one. The atlas also holds a sprite per tower family, shown only for a
+  family without an AI icon.
+- Towers use the AI model set (one model per family, every tier shares it):
+  concept art and extra views from an OpenAI image model, 3D by TRELLIS, held
+  weapons joined in Blender. `npm run import:ai` copies
   the reviewed models and icons from `AI_DIR` (default `public/models/trial/ai`:
   `<id>.glb`, `gallery.json`, `icons/<id>.webp`, `icons/yaw.json`) into
   `public/models/ai/towers/` and `public/icons/ai/`, and generates
-  `src/world/ai-models.js` and `docs/ai-model-credits.md`.
-- Creeps default to the AI creep set too (race x category: mass, normal, champion,
+  `src/world/ai-models.js` and `docs/ai-model-credits.md`. A family without an AI
+  model gets a procedural stand-in (`src/world/models.js`). Review models at
+  `/gallery.html` on the dev server (every tower family and creep).
+- Creeps use the AI creep set too (race x category: mass, normal, champion,
   air, boss; challenge bosses use boss, challenge swarms and splitter children
   mass, missing mass and champion models fall back to normal). `npm run
   import:ai-creeps` reads the creep run's manifest (`AI_CREEPS_MANIFEST`, default
@@ -110,9 +98,8 @@ results vary by ±15 waves.
   drawn in a rest pose and each model is rigged headless in Blender on the GPU PC
   (`tools/rig-creep.py`, run by the plan's `scripts/rig-all.mjs`: skeleton from mesh cross-sections, bone-heat
   weights, procedural Walk or Fly and Attack clips, triangle budget per category);
-  the crowd bakes the move clip. `poseRigid` only moves a creep model without clips. The AI set is always
-  on (no setting) and covers every tower family and creep slot; the low-poly set
-  only fills slots the AI set lacks, and the dev gallery compares the two.
+  the crowd bakes the move clip. `poseRigid` only moves a creep model without clips. The AI set covers
+  every tower family and creep slot.
 - `src/data/youtd/generated.js` is generated. Edit `tools/import-youtd2.mjs` or
   the data in `third_party/youtd2/` instead, then rerun the import.
 - HUD sizes in `src/style.css` use `calc(var(--s) * Npx)` so the UI scales with
@@ -126,9 +113,11 @@ results vary by ±15 waves.
 - Third-party assets must be CC0, CC-BY or CC-BY-SA (no NC or ND licenses,
   no custom "free to use" licenses). A converted or compressed CC-BY-SA model is
   an adaptation: keep it under CC-BY-SA and say so in its credit line.
-- Third-party assets must carry credits: icons in `docs/icon-credits.md` and
-  `docs/pixel-icon-credits.md`, models
-  in `docs/model-credits.md`, `docs/ai-model-credits.md` and `docs/ai-creep-credits.md`, and both in the in-game Credits section, music in `docs/music-credits.md` and Credits (the current tracks are generated with Google Lyria for this game, not third-party assets).
+- Third-party assets must carry credits: icons in `docs/pixel-icon-credits.md`,
+  models in `docs/ai-model-credits.md` and `docs/ai-creep-credits.md`, and both in
+  the in-game Credits section and the README (call them the game's 3D models, not
+  "AI models"), music in `docs/music-credits.md` and Credits (the current tracks are
+  generated with Google Lyria for this game, not third-party assets).
 
 ## Verifying changes
 

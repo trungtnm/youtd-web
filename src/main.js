@@ -6,8 +6,6 @@ import { HUD } from './ui/hud.js';
 import { Audio } from './audio/audio.js';
 import { Game, TICK } from './sim/game.js';
 import { DIFFICULTIES, MODES, LENGTHS, MODIFIERS } from './data/constants.js';
-import { ICON_CREDITS } from './data/icon-map.js';
-import { MODEL_LIBRARY, MESHY_TOWER_MODELS } from './data/model-library.js';
 import { ACHIEVEMENT_BY_ID, UNLOCKS } from './data/achievements.js';
 import { unlockedSet } from './meta/achievements.js';
 import { esc, pxi } from './ui/util.js';
@@ -181,36 +179,27 @@ online.config().then(({ contact }) => {
   $('#contact').hidden = false;
 }).catch(() => {});
 
-// Tower and item icons are CC BY 3.0 and must be credited where players can see it.
-// With hundreds of icons, credit each author with a count; docs/icon-credits.md lists every icon.
+// Credits for everything the game uses that was not written for it; the docs/ files
+// list each asset.
 {
-  const byAuthor = {};
-  for (const c of ICON_CREDITS) byAuthor[c.author] = (byAuthor[c.author] || 0) + 1;
-  const modelAuthors = {};
-  for (const m of Object.values(MODEL_LIBRARY)) modelAuthors[m.author] = (modelAuthors[m.author] || 0) + 1;
   const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
   const doc = (file) => link(`https://github.com/trungtnm/youtd-3js/blob/main/docs/${file}`, `docs/${file}`);
-  const authors = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([a, n]) => `<b>${a}</b> (${n})`).join(', ');
   const section = (title, body, wide) => `<div${wide ? ' class="wide"' : ''}><h5>${title}</h5><p>${body}</p></div>`;
   $('#credits-text').innerHTML = [
     section('Game data', `Tower and item data from ${link('https://github.com/Praytic/youtd2', 'YouTD 2')} (MIT license),
       based on YouTD, the Warcraft III map by geX and the YouTD community. The original author of each tower and item is credited in its tooltip.`),
-    section('3D models', `Tower and creep models and the tower icons were made for this game: concept art generated with an OpenAI image model,
-      turned into 3D with ${link('https://github.com/microsoft/TRELLIS', 'TRELLIS')} (MIT licence, Microsoft); creeps rigged and animated in
-      ${link('https://www.blender.org', 'Blender')}. See ${doc('ai-model-credits.md')} and ${doc('ai-creep-credits.md')}.`),
+    section('3D models', `Tower and creep models and the tower icons were made for this game: concept art and extra side and back views
+      generated with an OpenAI image model, turned into 3D with ${link('https://github.com/microsoft/TRELLIS', 'TRELLIS')} (MIT licence, Microsoft);
+      held weapons joined to towers and creeps rigged and animated in ${link('https://www.blender.org', 'Blender')}; compressed with
+      ${link('https://gltf-transform.dev', 'glTF-Transform')}. See ${doc('ai-model-credits.md')} and ${doc('ai-creep-credits.md')}.`),
     section('Music and sound', `${MUSIC_TRACKS.map((t) => `"${t.title}"`).join(', ')}, generated for this game with Google's Lyria 3 Pro
       music model (Gemini app; SynthID watermark); see ${doc('music-credits.md')}. Sound effects are synthesised in-game with Web Audio.`),
     section('Effects', `Lightning bolts, the meteor's burning rock, its molten ground cracks and the erupting ice crystals are adapted from
       ${link('https://github.com/achrefelouafi/LinearAbiltyCastingThreeJS', 'LinearAbiltyCastingThreeJS')} by mohamedachrefelouafi (MIT license).
       Projectiles, impacts, status and buff effects are made for this game.`),
-    section('Tower and item icons', `From ${link('https://game-icons.net', 'game-icons.net')}, licensed under
-      ${link('https://creativecommons.org/licenses/by/3.0/', 'CC BY 3.0')} (background removed, recolored), by ${authors(byAuthor)}.
-      Each icon's source is listed in ${doc('icon-credits.md')}.<br>Pixel-art icons from the
+    section('Icons', `Tower icons are cut out of the towers' concept art. Item and interface icons are pixel-art sprites from the
       ${link('https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m', 'Pixel Art Atlas')} by Angais
-      (${link('https://creativecommons.org/publicdomain/zero/1.0/', 'CC0 1.0')}; AI-generated sprites, outlined and upscaled), listed in ${doc('pixel-icon-credits.md')}.`, true),
-    section('Low-poly models', `The model gallery's low-poly set, which also fills any slot without an AI model, is from
-      ${link('https://poly.pizza', 'Poly Pizza')} (CC0 and CC BY; compressed, otherwise unchanged)${Object.keys(MESHY_TOWER_MODELS).length ? ` and generated with ${link('https://www.meshy.ai', 'Meshy')}` : ''},
-      by ${authors(modelAuthors)}. Each model's title, author and licence are listed in ${doc('model-credits.md')}.`, true),
+      (${link('https://creativecommons.org/publicdomain/zero/1.0/', 'CC0 1.0')}; AI-generated sprites, outlined and upscaled), listed in ${doc('pixel-icon-credits.md')}.`),
     section('Engine and fonts', `Built with ${link('https://threejs.org', 'three.js')} (MIT license). Fonts
       ${link('https://fonts.google.com/specimen/Cinzel', 'Cinzel')}, Cinzel Decorative and ${link('https://fonts.google.com/specimen/Inter', 'Inter')}
       via Google Fonts, licensed under the ${link('https://openfontlicense.org', 'SIL Open Font License')}.`),

@@ -9,7 +9,10 @@ items, not about covering the map with towers.
 - Five map themes around the same layout: Sky Island, Elemental Realms,
   Frozen Night, Dusk Battlefield and Twilight Isle.
 - Element research with knowledge tomes, tower training, perks every 5 levels,
-  boss spoils, and challenge waves every 8th wave.
+  boss spoils, challenge waves every 8th wave, and optional challenge modifiers
+  that make a run harder for a higher score.
+- A 3D model for every tower family (235) and every creep race and size (25),
+  made for this game from concept art, creeps rigged and animated.
 - Online accounts (guest, Google or an emailed link), a profile kept on the
   server, leaderboards of server-verified runs and a weekly challenge. Runs are
   verified by replaying them on a deterministic simulation; see
@@ -26,7 +29,7 @@ npm run dev        # http://localhost:5317
 ```
 
 The dev server also serves `/gallery.html`, a review page showing every tower
-family and creep with its model.
+family and creep with its 3D model.
 
 To open the game from another device on your network, run
 `npm run dev -- --host 0.0.0.0`.
@@ -47,9 +50,12 @@ To open the game from another device on your network, run
 | `npm run db:backup` | Copy the local database to `.data/backups/` |
 | `npm run deploy:vps` | Deploy the committed HEAD to the VPS with Docker (see [docs/online.md](docs/online.md#deploying)) |
 | `npm run import:youtd` | Regenerate `src/data/youtd/generated.js` from `third_party/youtd2` |
-| `npm run import:models` | Download and compress the tower and creep models in `src/data/model-map.js`; with `MESHY_API_KEY`, generate missing tower models with Meshy |
-| `npm run import:icons` | Copy the icons chosen in `src/data/icon-map.js` from a game-icons clone (`GAME_ICONS_DIR`) |
+| `npm run import:ai` | Copy the reviewed tower models and icons (`AI_DIR`), regenerate `src/world/ai-models.js` and `docs/ai-model-credits.md` |
+| `npm run import:ai-creeps` | Compress the rigged creep models (`AI_CREEPS_MANIFEST`, `AI_CREEPS_DIR`), regenerate `src/world/ai-creep-models.js` and `docs/ai-creep-credits.md` |
 | `npm run import:pixel-icons` | Build the pixel icon atlas from the sprites chosen in `src/data/pixel-icon-map.js` (`PIXEL_ATLAS_DIR`, the extracted Pixel Art Atlas ZIP) |
+| `npm run bench` | Render benchmark in headless Chrome against the running dev server (`AB_ON`/`AB_OFF` compare a change in one page) |
+| `node tools/perf-stutter.mjs` | Frame-time spread, CPU profile and GPU time over many towers and overlapping waves; needs the dev server |
+| `node tools/carry-bench.js` | Rank every tower as a single carry against boss, mass and air waves |
 
 ## Controls
 
@@ -68,7 +74,7 @@ To open the game from another device on your network, run
 | 1 / 2 / 3 | Game speed |
 | P | Pause |
 | B | Show or hide the tower panel |
-| Tab | Scoreboard: tower damage and the creep types that get through |
+| Tab, ▤ (top bar) | Scoreboard: tower damage and the creep types that get through |
 | U | Upgrade the selected tower |
 | T | Train the selected tower |
 | F / G | Cast the selected tower's first / second ability |
@@ -88,12 +94,13 @@ DIFF=medium MODE=build SEED=2 A=fire B=storm CAP=10 AUTO=0 V=1 node tools/balanc
 
 | Variable | Meaning |
 |---|---|
-| `DIFF` | Difficulty |
+| `DIFF` | Difficulty: `beginner`, `easy`, `medium`, `hard` or `extreme` |
 | `MODE` | `build` or `random` |
 | `SEED` | RNG seed |
 | `A`, `B` | The two elements the bot researches |
 | `CAP` | Maximum number of towers the bot builds |
 | `AUTO=1` | Turn on auto waves (off by default, as in the game) |
+| `MODS` | Challenge modifiers, comma-separated (for example `glass,frugal`) |
 | `V=1` | Print one line per wave |
 
 Results vary by about 15 waves between seeds, so run several. Current targets
@@ -105,7 +112,7 @@ are in [docs/game-design.md](docs/game-design.md#balance-targets).
 |---|---|
 | `src/sim/` | Game state and rules. No three.js or DOM |
 | `src/data/` | Elements, damage matrix, towers, items, perks, boss spoils |
-| `src/world/` | three.js scene, camera, procedural models, effects |
+| `src/world/` | three.js scene, camera, map themes (`maps/`), tower and creep models, effects |
 | `src/ui/` | DOM HUD |
 | `src/audio/` | Synthesized sound effects and music playlist |
 | `src/main.js` | Menu, settings, input and the fixed-step game loop |
@@ -114,7 +121,8 @@ are in [docs/game-design.md](docs/game-design.md#balance-targets).
 | `server/` | Node server that runs `worker/` in production (SQLite, run logs, verify queue) |
 | `migrations/` | Database schema |
 | `Dockerfile`, `compose.yaml`, `deploy/` | Production image, service and nginx site |
-| `tools/` | Balance bot, data importers, API tests and the deploy script |
+| `tools/` | Balance bot, data and model importers, the creep rigging script, benchmarks, API tests and the deploy script |
+| `public/models/`, `public/icons/`, `public/music/` | Generated or imported models, icons and music (see the credits below) |
 | `third_party/youtd2/` | MIT-licensed YouTD 2 data tables |
 
 ## Documentation
@@ -122,6 +130,7 @@ are in [docs/game-design.md](docs/game-design.md#balance-targets).
 - [Architecture](docs/architecture.md): layers, simulation, damage pipeline, rendering.
 - [Game design](docs/game-design.md): rules, economy, waves and balance targets.
 - [YouTD port](docs/youtd-port.md): data pipeline, licensing and port status.
+- [Online](docs/online.md): accounts, run verification, leaderboards and deployment.
 - [AGENTS.md](AGENTS.md): conventions and verification steps for contributors.
 
 ## Credits and licensing
@@ -130,25 +139,24 @@ are in [docs/game-design.md](docs/game-design.md#balance-targets).
   [YouTD 2](https://github.com/Praytic/youtd2), copied to `third_party/youtd2/`
   with their license. YouTD 2 art, icons and text (CC-BY-NC) are not used.
   In-game descriptions are written from the ported mechanics.
-- Tower and item icons are from [game-icons.net](https://game-icons.net) (CC BY 3.0).
-  See [docs/icon-credits.md](docs/icon-credits.md).
-- Pixel-art tower and item icons (the default; Settings switches back to the
-  glyphs) are AI-generated sprites from the
+- Item and interface icons are AI-generated pixel-art sprites from the
   [Pixel Art Atlas](https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m) (CC0 1.0).
   See [docs/pixel-icon-credits.md](docs/pixel-icon-credits.md).
-- By default, towers and creeps use AI models made for this game: concept art generated with
-  an OpenAI image model, turned into 3D with [TRELLIS](https://github.com/microsoft/TRELLIS)
-  (MIT); creeps are rigged and animated in [Blender](https://www.blender.org).
-  Tower icons are cut out of the same concept art.
+- Towers and creeps use 3D models made for this game: concept art and extra side
+  and back views generated with an OpenAI image model, turned into 3D with
+  [TRELLIS](https://github.com/microsoft/TRELLIS) (MIT) from all views at once. Held
+  weapons are built separately and joined to the hand, and creeps are rigged and
+  animated, in [Blender](https://www.blender.org). Tower icons are cut out of the
+  same concept art.
   See [docs/ai-model-credits.md](docs/ai-model-credits.md) and [docs/ai-creep-credits.md](docs/ai-creep-credits.md).
-- The model gallery (`/gallery.html` on the dev server) can also show the earlier
-  low-poly CC0 and CC BY models from
-  [Poly Pizza](https://poly.pizza) (Quaternius, Kay Lousberg, Poly by Google and others).
-  See [docs/model-credits.md](docs/model-credits.md).
 - Music generated for this game with Google's Lyria 3 Pro model (Gemini app).
   See [docs/music-credits.md](docs/music-credits.md).
 - Lightning, meteor and ice crystal effects are adapted from
   [LinearAbiltyCastingThreeJS](https://github.com/achrefelouafi/LinearAbiltyCastingThreeJS) (MIT).
+  Other projectiles, impacts and status effects are made for this game; sound
+  effects are synthesised in the browser with Web Audio.
+- Built with [three.js](https://threejs.org) (MIT). Fonts Cinzel, Cinzel Decorative
+  and Inter from Google Fonts (SIL Open Font License).
 - YouTD is the original Warcraft III custom map. This project is a fan
   recreation and is not affiliated with Blizzard Entertainment.
 

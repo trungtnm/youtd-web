@@ -286,6 +286,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .stats b { font-variant-numeric: tabular-nums; }
 .abil { margin-top: calc(var(--s) * 6px); display: flex; flex-direction: column; gap: calc(var(--s) * 2px); font-size: calc(var(--s) * 12.5px); color: #e2d8c2; }
 .abil div::before { content: '◆ '; color: var(--gold); font-size: calc(var(--s) * 9px); }
+.abil .now { display: inline-block; padding: 0 calc(var(--s) * 5px); border-radius: calc(var(--s) * 7px); background: rgba(110, 210, 140, 0.16); box-shadow: inset 0 0 0 1px rgba(130, 220, 160, 0.35); color: #a8f0bd; font-weight: 600; font-size: 0.92em; line-height: 1.35; font-variant-numeric: tabular-nums; }
 /* Command row: the console's lower deck with sockets, toggles and actions. */
 .sel-bottom { display: flex; align-items: center; gap: calc(var(--s) * 8px) calc(var(--s) * 10px); margin-top: calc(var(--s) * 10px); padding-top: calc(var(--s) * 10px); flex-wrap: wrap; background: linear-gradient(90deg, transparent, rgba(200, 154, 69, 0.65) 20%, rgba(200, 154, 69, 0.65) 80%, transparent) center top / 100% 1px no-repeat; }
 .islots { display: flex; gap: calc(var(--s) * 4px); }
@@ -506,15 +507,15 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 @keyframes cardflash { 50% { box-shadow: inset 0 0 0 1px #9fe8ff, 0 0 calc(var(--s) * 16px) rgba(140, 220, 255, 0.6); } }
 
 /* ---------------------------------------------------------------- tower icons */
-.ico { display: inline-block; width: calc(var(--s) * 24px); height: calc(var(--s) * 24px); background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; filter: drop-shadow(0 0 calc(var(--s) * 4px) currentColor); flex: none; }
+.ico { display: inline-block; width: calc(var(--s) * 24px); height: calc(var(--s) * 24px); flex: none; }
 .ico.big { width: calc(var(--s) * 42px); height: calc(var(--s) * 42px); }
 #tooltip h4 .ico { width: calc(var(--s) * 18px); height: calc(var(--s) * 18px); }
-/* Item glyphs follow the font size of the slot or card they sit in. */
+/* Item icons follow the font size of the slot or card they sit in. */
 .ico.item { width: 1.35em; height: 1.35em; filter: drop-shadow(0 0 calc(var(--s) * 3px) currentColor) drop-shadow(0 1px 1px #000); }
 /* Pixel-art icons: the sprite keeps its own colors and the element or rarity
    color becomes a soft glow. The atlas is pre-upscaled, so plain downscaling
    stays crisp. */
-.ico.px { background: url('/icons/pixel/atlas.png') var(--px) / var(--pxs) no-repeat; -webkit-mask: none; mask: none; filter: drop-shadow(0 0 calc(var(--s) * 2px) currentColor) drop-shadow(0 1px 1px #000); }
+.ico.px { background: url('/icons/pixel/atlas.png') var(--px) / var(--pxs) no-repeat; filter: drop-shadow(0 0 calc(var(--s) * 2px) currentColor) drop-shadow(0 1px 1px #000); }
 .ticon .ico.px { width: calc(var(--s) * 36px); height: calc(var(--s) * 36px); }
 /* Interface icons (elements, resources, perks, abilities, achievements...):
    sized by the surrounding font; the symbol inside is pushed out of view (it
@@ -522,7 +523,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .pxi { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.3em; font-style: normal; background: url('/icons/pixel/atlas.png') var(--px) / var(--pxs) no-repeat; text-indent: 110%; white-space: nowrap; overflow: hidden; filter: drop-shadow(0 1px 1px #000); }
 .res .pxi { width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
 /* Towers with an AI model show its concept art instead of the pixel sprite. */
-.ico.ai { background: var(--ai) center / contain no-repeat; -webkit-mask: none; mask: none; filter: drop-shadow(0 0 calc(var(--s) * 2px) currentColor) drop-shadow(0 1px 1px #000); }
+.ico.ai { background: var(--ai) center / contain no-repeat; filter: drop-shadow(0 0 calc(var(--s) * 2px) currentColor) drop-shadow(0 1px 1px #000); }
 .ticon .ico.ai { width: calc(var(--s) * 40px); height: calc(var(--s) * 40px); }
 .ico.big.ai { width: calc(var(--s) * 48px); height: calc(var(--s) * 48px); }
 .credits { margin: calc(var(--s) * 14px) auto 0; max-width: calc(var(--s) * 900px); text-align: left; }

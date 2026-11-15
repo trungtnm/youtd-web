@@ -197,14 +197,15 @@ export const TOWER_SKILLS = {
 };
 
 // Human-readable line for a proc/charge passive.
-export function describeSkill(p) {
-  if (p.on === 'equip' || p.on === 'unequip') return `${p.name} (when ${p.on === 'equip' ? 'equipped' : 'unequipped'}): ${describeEffect(p.effect)}`;
-  if (p.active) return `${p.name} (active, ${p.icd}s cooldown; cast from the tower panel, right-click toggles autocast, ${p.auto ? 'on' : 'off'} by default): ${describeEffect(p.effect)}`;
+export function describeSkill(p, now) {
+  if (typeof now !== 'function') now = null;
+  if (p.on === 'equip' || p.on === 'unequip') return `${p.name} (when ${p.on === 'equip' ? 'equipped' : 'unequipped'}): ${describeEffect(p.effect, now)}`;
+  if (p.active) return `${p.name} (active, ${p.icd}s cooldown; cast from the tower panel, right-click toggles autocast, ${p.auto ? 'on' : 'off'} by default): ${describeEffect(p.effect, now)}`;
   if (p.type === 'charge') return `${p.name}: gains +${Math.round(p.rate * 100)}% damage per second without attacking (max +${Math.round(p.cap * 100)}%), spent on the next shot.`;
   const when = p.everyWaves ? `once every ${p.everyWaves} waves, on the first ${p.on}`
     : p.every ? `Every ${ordinal(p.every)} ${{ attack: 'attack', hit: 'hit', damage: 'hit', kill: 'kill', periodic: 'tick', enter: 'creep entering range', crit: 'crit', cast: 'cast', death: 'creep death in range', buffed: 'buff received' }[p.on]}`
     : p.on === 'periodic' ? `${p.chance != null && p.chance < 1 ? `${pctText(p.chance)} chance every` : 'Every'} ${p.icd}s${p.needCreeps ? ' in combat' : ''}`
-    : `${pctText(p.chance ?? 1)}${p.chancePerLevel ? ` (+${pctText(p.chancePerLevel)}/lvl)` : ''} ${{
+    : `${pctText(p.chance ?? 1)}${p.chancePerLevel ? ` (+${pctText(p.chancePerLevel)}/lvl)${nowTag(now?.(p)?.chance)}` : ''} ${{
       attack: 'on attack', hit: 'on hit', damage: 'on hit', kill: 'on kill', enter: 'when a creep enters range', crit: 'on crit',
       cast: 'after casting', death: 'when a creep dies in range', buffed: 'when buffed by another tower' }[p.on]}`;
   const cond = (p.onCrit ? ', on crits' : '') + (p.manaAbove != null ? `, while above ${p.manaAbove} mana` : '')
@@ -212,7 +213,7 @@ export function describeSkill(p) {
     + (p.sizes ? ` vs ${p.sizes.join('/')}` : '') + (p.armors ? ` vs ${p.armors.join('/')} armor` : '')
     + (p.hpBelow != null ? ` below ${pctText(p.hpBelow)} health` : '') + (p.hpAbove != null ? ` above ${pctText(p.hpAbove)} health` : '')
     + (p.cond ? ` vs ${p.cond} creeps` : '') + (p.races ? ` vs ${p.races.join('/')}` : '') + (p.icd && p.on !== 'periodic' ? `, ${p.icd}s cooldown` : '');
-  return `${p.name} (${when}${cond}): ${describeEffect(p.effect)}`;
+  return `${p.name} (${when}${cond}): ${describeEffect(p.effect, now)}`;
 }
 
 import { modLabel, isFlatMod } from './youtd/mods.js';
@@ -230,7 +231,14 @@ const ordinal = (n) => { const m = n % 100; return `${n}${m >= 11 && m <= 13 ? '
 
 const SCALE_NAMES = { mana: 'mana', gold: '√gold', livesLost: 'portal % lost', towers: 'tower', towersInRange: 'tower in range', goldLinear: 'gold owned', towerCost: 'gold invested in the tower', maxMana: 'max mana', elementTowers: 'same-element tower', wave: 'wave', creepsInRange: 'creep in range', targetMissingHp: '100% missing health', kills: 'kill' };
 
-export function describeEffect(e) {
+// `now` (optional) maps an effect or ability to the values that apply to one tower
+// right now ({ dmg, dot, grown, chance, value }); each is shown as [[value]] right
+// after the text it refines, and the HUD styles it.
+export const nowTag = (v) => (v ? ` [[${v}]]` : '');
+
+export function describeEffect(e, now) {
+  if (typeof now !== 'function') now = null; // tolerate .map(describeEffect)
+  const n = now?.(e) || {};
   const pct = (x) => `${+(x * 100).toFixed(Math.abs(x) < 0.01 ? 1 : 0)}%`;
   const riders = [];
   if (e.stun) riders.push(`stun ${e.stun}s`);
@@ -248,7 +256,7 @@ export function describeEffect(e) {
     if (e.mark.itemQuality) m.push(`+${pct(e.mark.itemQuality)} item quality`);
     riders.push(`marked: ${m.join(', ')}`);
   }
-  if (e.dot) riders.push(`${e.dot.dps}${e.dot.dpsPerLevel ? ` (+${e.dot.dpsPerLevel}/lvl)` : ''} spell damage per second for ${e.dot.dur}s${e.dot.durPerLevel ? ` (+${e.dot.durPerLevel}s/lvl)` : ''}${(e.dot.maxStacks || 1) > 1 ? `, stacks ${e.dot.maxStacks}x` : ''}`);
+  if (e.dot) riders.push(`${e.dot.dps}${e.dot.dpsPerLevel ? ` (+${e.dot.dpsPerLevel}/lvl)` : ''} spell damage per second${nowTag(n.dot)} for ${e.dot.dur}s${e.dot.durPerLevel ? ` (+${e.dot.durPerLevel}s/lvl)` : ''}${(e.dot.maxStacks || 1) > 1 ? `, stacks ${e.dot.maxStacks}x` : ''}`);
   if (e.stackVuln) riders.push(`+${pct(e.stackVuln.pct)} damage taken${e.stackVuln.element ? ` from ${e.stackVuln.element}` : ''}${e.stackVuln.spellOnly ? ' from spells' : ''}${e.stackVuln.attacksOnly ? ' from attacks' : ''} per stack (max ${e.stackVuln.max || 1})`);
   if (e.armorPct) riders.push(`${e.armorPct > 0 ? '-' : '+'}${pct(Math.abs(e.armorPct))} armor`);
   if (e.armorPerLevel) riders.push(`armor loss +${e.armorPerLevel}/lvl`);
@@ -276,11 +284,11 @@ export function describeEffect(e) {
     ? `${e.flat}${e.flatPerLevel ? ` (+${e.flatPerLevel} per level)` : ''}`
     : `x${+(e.mult || 0).toFixed((e.mult || 0) < 0.1 ? 3 : 1)}${e.perLevel ? ` (+${+(e.perLevel * 100).toFixed(1)}% per level)` : ''}`;
   switch (e.kind) {
-    case 'spellDamage': return noDamage ? `${riders.join(', ') || 'no effect'}${area}.` : `${amount} spell damage${area}${r}.`;
-    case 'attackDamage': return `extra ${amount} attack damage${area}${r}.`;
+    case 'spellDamage': return noDamage ? `${riders.join(', ') || 'no effect'}${area}.` : `${amount} spell damage${nowTag(n.dmg)}${area}${r}.`;
+    case 'attackDamage': return `extra ${amount} attack damage${nowTag(n.dmg)}${area}${r}.`;
     case 'killInstant': return 'kills the creep instantly.';
-    case 'bolts': return noDamage ? `${e.count} strikes on random creeps${area}${r}.` : `${e.count} strikes on random creeps for ${amount} ${e.attack ? 'attack' : 'spell'} damage each${area}${r}.`;
-    case 'growSelf': return `permanently gains ${fmtMod(e.stat, e.amount)}${e.cap != null ? ` (max ${fmtMod(e.stat, e.cap)})` : ''}.`;
+    case 'bolts': return noDamage ? `${e.count} strikes on random creeps${area}${r}.` : `${e.count} strikes on random creeps for ${amount} ${e.attack ? 'attack' : 'spell'} damage${nowTag(n.dmg)} each${area}${r}.`;
+    case 'growSelf': return `permanently gains ${fmtMod(e.stat, e.amount)}${nowTag(n.grown)}${e.cap != null ? ` (max ${fmtMod(e.stat, e.cap)})` : ''}.`;
     case 'stealXp': return `steals ${e.amount} experience from a random nearby tower.`;
     case 'dropItem': if (e.quality != null) return `creates ${(e.count || 1) > 1 ? `${e.count} items` : 'an item'} with +${pctText(e.quality)} item quality.`;
       return `creates ${/^[aeiou]/.test(e.rarity || 'common') ? 'an' : 'a'} ${e.rarity || 'common'} item${e.uniqueChance ? ` (${pctText(e.uniqueChance)} unique)` : ''}.`;
@@ -289,8 +297,8 @@ export function describeEffect(e) {
     case 'link': return 'links to an allied tower and banks its spell damage.';
     case 'transferXp': return `gives ${e.amount} of its experience to up to ${e.count || 5} nearby towers.`;
     case 'debuff': return `${riders.join(', ')}${area}.`;
-    case 'chainSpell': return `bolt hitting ${e.count + 1} creeps for ${amount} spell damage${r}.`;
-    case 'zone': return `field for ${e.dur}s dealing ${amount} spell damage per second${area}${r}.`;
+    case 'chainSpell': return `bolt hitting ${e.count + 1} creeps for ${amount} spell damage${nowTag(n.dmg)}${r}.`;
+    case 'zone': return `field for ${e.dur}s dealing ${amount} spell damage per second${nowTag(n.dmg)}${area}${r}.`;
     case 'barrage': return `fires ${e.count} extra attacks at x${(e.mult || 1).toFixed(1)} damage.`;
     case 'towerBuff': return `${e.radius ? 'towers nearby gain' : 'gains'} ${Object.entries(e.mods).map(([k, v]) => fmtMod(k, v)).join(', ')}${e.scaleBy ? `, scaled ${e.scaleBy.per >= 0 ? '+' : '-'}${pctText(Math.abs(e.scaleBy.per))} per ${SCALE_NAMES[e.scaleBy.kind] || e.scaleBy.kind}` : ''}${e.dur >= 600 ? ' permanently' : ` for ${e.dur}s`}${e.maxStacks ? ` (stacks ${e.maxStacks}x)` : ''}.`;
     case 'mana': return `${(e.amount || 0) < 0 ? 'drains' : 'restores'} ${e.pct ? pct(e.pct) : e.fromOverkill ? `${e.fromOverkill}x overkill as` : Math.abs(e.amount)} mana${e.self ? '' : ' to towers nearby'}.`;
@@ -310,7 +318,7 @@ export function describeEffect(e) {
     case 'restoreMana': return `${e.chance != null ? `${pctText(e.chance)} chance to restore` : 'restores'} the carrier's mana to its level ${e.every || 5}s earlier if it has dropped since.`;
     case 'grow': return `permanently grows the item: ${fmtMod(e.stat, e.amount)}${e.cap != null ? ` (up to ${fmtMod(e.stat, e.cap)})` : ''}${e.min != null ? ` (down to ${fmtMod(e.stat, e.min)})` : ''}.`;
     case 'pick': {
-      const part = (s) => (s.kind === 'multi' ? s.effects.map(part).join(' and ') : describeEffect(s).replace(/\.$/, ''));
+      const part = (s) => (s.kind === 'multi' ? s.effects.map(part).join(' and ') : describeEffect(s, now).replace(/\.$/, ''));
       return `one at random: ${e.effects.map((s, i) => `(${i + 1}) ${part(s)}`).join('; ')}.`;
     }
     case 'paceReward': return `when attacking a creep of a newer wave within ${e.window}s of its last attack, grants gold equal to the seconds left${e.xpRatio ? ` and ${e.xpRatio}x that as experience` : ''}.`;
@@ -320,7 +328,7 @@ export function describeEffect(e) {
     case 'moveItem': return `the item jumps to a random other tower within ${+e.radius.toFixed(1)} that has a free slot, or returns to the stash.`;
     case 'copyItems': return "copies every other item on the tower: their effects apply again without using slots (autocasts excluded). The copies vanish when this item is removed.";
     case 'jumpTower': return `teleports the tower to the free tile within ${+e.range.toFixed(1)} that covers the most creeps; it gains ${Object.entries(e.mods).map(([k, v]) => fmtMod(k, v)).join(', ')} and returns after ${e.dur}s.`;
-    case 'multi': return e.effects.map(describeEffect).filter(Boolean).map((t, i) => (i ? t.charAt(0).toUpperCase() + t.slice(1) : t)).join(' ');
+    case 'multi': return e.effects.map((x) => describeEffect(x, now)).filter(Boolean).map((t, i) => (i ? t.charAt(0).toUpperCase() + t.slice(1) : t)).join(' ');
     default: return '';
   }
 }

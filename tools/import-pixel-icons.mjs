@@ -199,8 +199,7 @@ The sprite chosen for each tower family and item is curated in
 \`npm run import:pixel-icons\` (see \`tools/import-pixel-icons.mjs\`); do not edit
 them by hand. Besides towers and items, the atlas covers interface icons:
 elements, resources, perks, boss rewards, active abilities, achievements and
-creep sizes. Players can switch back to the game-icons.net glyphs
-(\`docs/icon-credits.md\`) and the original symbols in Settings.
+creep sizes. Towers with an AI model show its concept art instead of their sprite.
 
 ${rows.length} sprites for ${used.length} tower families, items and interface icons.
 
