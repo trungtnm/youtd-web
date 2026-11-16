@@ -18,7 +18,7 @@ The game is about training a few champion towers with levels, perks and items, n
 - Spend knowledge tomes to research an element; higher levels unlock stronger tiers and rarer towers.
 - Each attack type is strong against one armor and weak against others; check the incoming wave and adapt.
 - Mass, normal, air and boss waves arrive with random races and traits. Every 8th wave is a Challenge that cannot hurt the portal but pays for every hit.
-- Untrained towers are weak: level 0 deals 35% damage, level 5 100%, level 25 about 360%. Grow a few carries with kills, items, oils and Train.
+- Untrained towers are weak: level 0 deals 35% damage, level 5 100%, level 25 about 360%. Grow a few carries with kills, items, potions and Train.
 
 ## Links
 
