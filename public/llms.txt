@@ -1,0 +1,25 @@
+# YouTD Reforged
+
+> A free browser tower defense game in 3D, remaking YouTD, the Warcraft III custom map. It plays at https://youtd.0xtrungtran.com/ with no install, on any modern browser with WebGL 2.
+
+The game is about training a few champion towers with levels, perks and items, not about covering the map with towers.
+
+## Features
+
+- 690 towers and 315 items from YouTD, with their behavior ported. Towers belong to seven elements.
+- Five difficulties, Build or Random mode, and runs of 80 waves, 120 waves or endless.
+- Element research with knowledge tomes, tower training up to level 30, a perk every 5 levels, boss spoils, a challenge wave every 8th wave, and optional challenge modifiers for a higher score.
+- Five map themes around one layout: Sky Island, Elemental Realms, Frozen Night, Dusk Battlefield and Twilight Isle.
+- A 3D model for every tower family (235) and every creep race and size (25), made for this game.
+- Online accounts (guest, Google or an emailed link), leaderboards of server-verified runs and a weekly challenge. Runs are verified by replaying them on a deterministic simulation. The game also plays offline.
+
+## How to play
+
+- Spend knowledge tomes to research an element; higher levels unlock stronger tiers and rarer towers.
+- Each attack type is strong against one armor and weak against others; check the incoming wave and adapt.
+- Mass, normal, air and boss waves arrive with random races and traits. Every 8th wave is a Challenge that cannot hurt the portal but pays for every hit.
+- Untrained towers are weak: level 0 deals 35% damage, level 5 100%, level 25 about 360%. Grow a few carries with kills, items, oils and Train.
+
+## Links
+
+- [Play the game](https://youtd.0xtrungtran.com/)

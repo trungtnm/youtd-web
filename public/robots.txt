@@ -1,0 +1,6 @@
+# Search engines and AI crawlers are welcome; the API is not a page.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://youtd.0xtrungtran.com/sitemap.xml

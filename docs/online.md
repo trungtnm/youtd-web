@@ -251,6 +251,11 @@ deleted automatically.
 
 Logs: `cd /home/trungtran/projects/youtd/current && docker compose logs -f`.
 
+The public origin is also written into the page metadata: the canonical link,
+Open Graph and X card tags and JSON-LD in `index.html`, plus `public/robots.txt`,
+`public/sitemap.xml` and `public/llms.txt`. Update them if the domain changes. The
+link-preview image is `public/og-image.jpg` (1200x630).
+
 First-time setup on the VPS (done once):
 
 1. As user `trungtran`: `mkdir -p ~/projects/youtd/data ~/projects/youtd/releases`.

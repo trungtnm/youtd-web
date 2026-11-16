@@ -13,6 +13,7 @@ const TYPES = {
   '.gif': 'image/gif', '.ico': 'image/x-icon', '.ktx2': 'image/ktx2', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
   '.bin': 'application/octet-stream', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg',
   '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.xml': 'application/xml; charset=utf-8', '.webmanifest': 'application/manifest+json',
 };
 
 // `_headers`: blocks of a path pattern (`*` matches anything) followed by indented `Name: value` lines.
