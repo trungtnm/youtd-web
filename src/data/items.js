@@ -1,5 +1,5 @@
 // Items from YouTD (via the MIT-licensed YouTD 2 data tables, see third_party/youtd2).
-// Equipment sits in tower slots; oils are consumed into a tower permanently;
+// Equipment sits in tower slots; potions (kind 'oil') are consumed into a tower permanently;
 // consumables are used from the stash. Stat modifiers are ported directly;
 // scripted item effects are listed as pending until ported.
 
@@ -22,6 +22,10 @@ const CONSUMABLES = {
   consumable_piggy: { goldPerLevel: 20 },
 };
 
+// YouTD calls its permanent tower consumables oils; players know them as potions.
+// Only the shown name changes: ids, kind 'oil' and icon lookups keep the source name.
+const playerName = (name) => name.replace(/\bOil\b/, 'Potion');
+
 export const ITEMS = {};
 for (const row of YT_ITEMS) {
   const levelMods = mapMods(row.mods);
@@ -32,7 +36,7 @@ for (const row of YT_ITEMS) {
     : [];
   if (kind === 'equip' && row.script && !port && !pending.length) pending.push('Special effect');
   ITEMS[`i${row.id}`] = {
-    id: `i${row.id}`, ytId: row.id, name: row.name, author: row.author, rarity: row.rarity, kind,
+    id: `i${row.id}`, ytId: row.id, name: playerName(row.name), author: row.author, rarity: row.rarity, kind,
     cost: row.cost, reqWave: row.reqWave, pixel: itemPixelIcon(row.name),
     levelMods, mods: baseMods(levelMods), pending,
     effect: kind === 'consumable' ? CONSUMABLES[row.script] || {} : undefined,

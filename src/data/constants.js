@@ -99,7 +99,7 @@ export const MODIFIERS = {
   glass:  { id: 'glass',  name: 'Glass Portal', desc: 'Portal integrity starts and caps at 30.', score: 0.3 },
   frugal: { id: 'frugal', name: 'Frugal',       desc: 'No interest is paid at the end of a wave.', score: 0.2 },
   swarm:  { id: 'swarm',  name: 'Swarm',        desc: 'Creeps move 15% faster.', score: 0.25 },
-  naked:  { id: 'naked',  name: 'No Items',     desc: 'Creeps drop no items and boss spoils never offer items or oils.', score: 0.35 },
+  naked:  { id: 'naked',  name: 'No Items',     desc: 'Creeps drop no items and boss spoils never offer items or potions.', score: 0.35 },
 };
 
 export const ECON = {

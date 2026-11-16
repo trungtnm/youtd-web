@@ -61,13 +61,13 @@ towers. There is no tower limit, but untrained and unequipped towers are weak.
   listed in the "Perks to choose" toast.
 - **Items**: every tower has 6 slots. All towers start with 1 open slot and gain
   one every 10 waves (6 at wave 50). There is no limit on unique items per tower.
-  Oils are consumed into a tower permanently. Three items of one rarity can be
+  Potions (YouTD oils) are consumed into a tower permanently. Three items of one rarity can be
   transmuted into a random item of the next rarity.
 - Auto transmute (Items panel menu, off at the start of every run): the
   player picks which of common, uncommon and rare to combine. Whenever an item
   reaches the stash, spare equipment of those rarities is combined in threes, cheapest first, and the results can cascade. This
   covers every source: creep drops, item and tower skills, Pocket Emporium
-  purchases, boss spoils and Strange Item copies. Uniques, oils, consumables,
+  purchases, boss spoils and Strange Item copies. Uniques, potions, consumables,
   items with grown stats and item copies held by another item are never used.
   It also runs when an item returns to the stash from a tower (unequip, swap or
   sell), and those items count as spare again.
@@ -100,7 +100,7 @@ towers. There is no tower limit, but untrained and unequipped towers are weak.
 
 Killing a boss (or a challenge boss) offers three rewards; the player keeps one.
 One option is always a rolled rare-or-better item. The others come from gold,
-tomes, experience for all towers, an oil, portal repair, or levels for the
+tomes, experience for all towers, a potion, portal repair, or levels for the
 highest-level tower still below the cap (`src/data/boss-spoils.js`).
 
 ## Progression across runs

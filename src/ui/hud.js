@@ -126,7 +126,7 @@ export class HUD {
     $('#btn-autotx').innerHTML = `Auto<span class="atx-dots">${AUTO_TRANSMUTE_RARITIES.map((r) => `<i class="${on.includes(r) ? 'on' : ''}" style="color:${RARITIES[r].css}"></i>`).join('')}</span>`;
     $('#btn-autotx').dataset.tip = on.length ? `Auto transmute: ${on.map((r) => RARITIES[r].name).join(', ')}. Click to change.` : 'Auto transmute is off. Click to choose rarities.';
     $('#autotx-menu').innerHTML = `<div class="atx-title">Auto transmute</div>${AUTO_TRANSMUTE_RARITIES.map((r) => `<button class="atx-r ${on.includes(r) ? 'on' : ''}" data-r="${r}" style="color:${RARITIES[r].css}"><i></i>${RARITIES[r].name}</button>`).join('')}
-      <div class="atx-note">Combines 3 spare items of each checked rarity as they arrive. Uniques, oils, consumables and items that were equipped are never used.</div>`;
+      <div class="atx-note">Combines 3 spare items of each checked rarity as they arrive. Uniques, potions, consumables and items that were equipped are never used.</div>`;
   }
 
   setGame(game) {
@@ -414,7 +414,7 @@ export class HUD {
       if (o.item) {
         const d = ITEMS[o.item.id];
         return `<button class="spoil r-${d.rarity}" data-spoil="${i}">
-          <span class="sp-icon">${itemIcon(d)}</span><span class="sp-tag" style="color:${RARITIES[d.rarity].css}">${RARITIES[d.rarity].name} ${d.kind === 'oil' ? 'oil' : 'item'}</span>
+          <span class="sp-icon">${itemIcon(d)}</span><span class="sp-tag" style="color:${RARITIES[d.rarity].css}">${RARITIES[d.rarity].name} ${d.kind === 'oil' ? 'potion' : 'item'}</span>
           <b class="r-${d.rarity}">${esc(d.name)}</b><ul>${describeItem(d).map((l) => `<li>${esc(l)}</li>`).join('')}</ul></button>`;
       }
       const sp = SPOILS[o.type];
@@ -635,7 +635,7 @@ export class HUD {
     const need = t.level < TOWER_MAX_LEVEL ? xpForLevel(t.level) : 1;
     const xpPct = t.level >= TOWER_MAX_LEVEL ? 100 : (t.xp / need) * 100;
     const prios = [['first', 'First'], ['last', 'Last'], ['strong', 'Strong'], ['weak', 'Weak']];
-    const oil = Object.keys(t.oil).length ? `<div class="abil" style="color:#ffcf8a">${describeMods(t.oil).map((x) => `<div>Oil: ${x}</div>`).join('')}</div>` : '';
+    const oil = Object.keys(t.oil).length ? `<div class="abil" style="color:#ffcf8a">${describeMods(t.oil).map((x) => `<div>Potion: ${x}</div>`).join('')}</div>` : '';
     box.innerHTML = `
       <div class="sel-portrait" style="border-color:${r.css};color:${el.css}">${towerIcon(d, 'big')}</div>
       <div>
