@@ -26,7 +26,8 @@
     "api:dev:wrangler": "wrangler dev --port 8787",
     "test:api": "node tools/test-api.mjs",
     "db:backup": "node --disable-warning=ExperimentalWarning server/backup.js",
-    "deploy:vps": "tools/deploy-vps.sh"
+    "deploy:vps": "tools/deploy-vps.sh",
+    "deploy:beta": "YOUTD_HOME=/home/trungtran/projects/youtd-beta YOUTD_PROJECT=youtd-beta YOUTD_PORT=3201 tools/deploy-vps.sh"
   },
   "dependencies": {
     "three": "^0.186.1",

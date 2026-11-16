@@ -60,6 +60,7 @@ To open the game from another device on your network, run
 | `npm run test:api` | End-to-end API tests against local server instances (`API_SERVER=wrangler` runs them under `wrangler dev`) |
 | `npm run db:backup` | Copy the local database to `.data/backups/` |
 | `npm run deploy:vps` | Deploy the committed HEAD to the VPS with Docker (see [docs/online.md](docs/online.md#deploying)) |
+| `npm run deploy:beta` | Deploy the committed HEAD to the beta at beta-youtd.0xtrungtran.com (see [docs/online.md](docs/online.md#beta)) |
 | `npm run import:youtd` | Regenerate `src/data/youtd/generated.js` from `third_party/youtd2` |
 | `npm run import:ai` | Copy the reviewed tower models and icons (`AI_DIR`), regenerate `src/world/ai-models.js` and `docs/ai-model-credits.md` |
 | `npm run import:ai-creeps` | Compress the rigged creep models (`AI_CREEPS_MANIFEST`, `AI_CREEPS_DIR`), regenerate `src/world/ai-creep-models.js` and `docs/ai-creep-credits.md` |

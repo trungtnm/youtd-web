@@ -4,7 +4,9 @@
 #                 (YOUTD_UID/YOUTD_GID, set by tools/deploy-vps.sh)
 #   releases/<sha>/  source of each deploy (tools/deploy-vps.sh)
 # nginx terminates TLS and proxies to 127.0.0.1:3200.
-name: youtd
+# The beta (npm run deploy:beta) is a second project beside it: YOUTD_PROJECT=youtd-beta,
+# YOUTD_PORT=3201, its own YOUTD_HOME, so it has its own container, .env and data.
+name: ${YOUTD_PROJECT:-youtd}
 
 services:
   youtd:
@@ -18,7 +20,7 @@ services:
     environment:
       TRUST_PROXY: "1"
     ports:
-      - "127.0.0.1:3200:8787"
+      - "127.0.0.1:${YOUTD_PORT:-3200}:8787"
     volumes:
       - ${YOUTD_HOME:-/home/trungtran/projects/youtd}/data:/data
     logging:

@@ -331,6 +331,29 @@ First-time setup on the VPS (done once):
 5. Play capacity: `PLAY_THREADS` and `PLAY_MAX_SESSIONS` in `.env` (defaults: cores
    minus one, and 100); set them from `npm run load:play` run on the VPS.
 
+### Beta
+
+`https://beta-youtd.0xtrungtran.com` runs a second container on the same VPS for
+trying a build before it goes to the game: compose project `youtd-beta`, port
+3201, home `/home/trungtran/projects/youtd-beta` with its own `.env` and `data/`
+(its own accounts, runs and leaderboards). `npm run deploy:beta` ships HEAD there
+the same way `deploy:vps` does; production is untouched. nginx sends
+`X-Robots-Tag: noindex`, so search engines skip it.
+
+First-time setup, as for production with these differences:
+
+1. `mkdir -p ~/projects/youtd-beta/data ~/projects/youtd-beta/releases`.
+2. `.env`: `APP_ORIGIN=https://beta-youtd.0xtrungtran.com`, a `TICKET_SECRET` of
+   its own, and `PLAY_THREADS=1`, `PLAY_MAX_SESSIONS=20` so it leaves the cores to
+   production. Google sign-in needs the redirect URI
+   `https://beta-youtd.0xtrungtran.com/api/auth/google/callback` added to the
+   OAuth client.
+3. Cloudflare DNS: `A beta-youtd → <VPS_PUBLIC_IP>`, proxied. A first-level name
+   is covered by Cloudflare's certificate for `*.0xtrungtran.com`; `beta.youtd`
+   would not be.
+4. nginx: `deploy/nginx/beta-youtd.0xtrungtran.com.conf`, its certificate via
+   `certbot certonly --webroot -w /var/www/letsencrypt -d beta-youtd.0xtrungtran.com`.
+
 Backups (`/home/trungtran/projects/youtd/data/backups/`): the cron copies the database once a day and
 keeps the newest 14 (`BACKUP_KEEP`); every deploy and every pending migration
 copies it first; `docker compose exec youtd node server/backup.js` makes one on
