@@ -4,7 +4,8 @@ A browser tower-defense game in three.js, recreating YouTD (the Warcraft III
 map). The game is about training a few champion towers with levels, perks and
 items, not about covering the map with towers.
 
-- 690 towers and 315 items from YouTD, with their behavior scripts ported.
+- 235 towers (690 counting upgrade tiers) and 315 items from YouTD, with their
+  behavior scripts ported.
 - Five difficulties, Build or Random mode, 80 waves, 120 waves or endless.
 - Five map themes around the same layout: Sky Island, Elemental Realms,
   Frozen Night, Dusk Battlefield and Twilight Isle.
