@@ -4,11 +4,11 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ELEMENTS, RARITIES, RACES } from '../data/constants.js';
+import { ELEMENTS, RARITIES, RACES } from '../catalog/index.js';
 import { attachTowerGlb, attachCreepGlb, prepareCreepGlb, loadGlb } from './glb-models.js';
 import { AI_TOWER_MODELS } from './ai-models.js';
 import { AI_CREEP_MODELS, AI_CREEP_ATTACK_STYLE } from './ai-creep-models.js';
-import { FAMILIES } from '../data/towers.js';
+import { FAMILIES } from '../catalog/index.js';
 
 // Towers and creeps use the AI model set (public/models/ai/: one model per tower
 // family, one per creep race and category); the procedural builders below only stand

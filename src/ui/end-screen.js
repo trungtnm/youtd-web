@@ -1,11 +1,10 @@
 // End-of-run summary: four tabs built from Game.summary() and the profile result.
 // Every name shown comes from a catalog looked up by id; free text goes through esc.
 
-import { ELEMENTS, RARITIES, ATTACK_TYPES, RACES, SIZES, DIFFICULTIES, MODES, LENGTHS, MODIFIERS } from '../data/constants.js';
-import { TOWERS } from '../data/towers.js';
-import { ITEMS } from '../data/items.js';
-import { PERKS } from '../data/tower-perks.js';
-import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID, UNLOCKS } from '../data/achievements.js';
+import {
+  ELEMENTS, RARITIES, ATTACK_TYPES, RACES, SIZES, DIFFICULTIES, MODES, LENGTHS, MODIFIERS, TOWERS, ITEMS, PERKS,
+  ACHIEVEMENTS, ACHIEVEMENT_BY_ID, UNLOCKS,
+} from '../catalog/index.js';
 import { progressOf, rewardsOf } from '../meta/achievements.js';
 import { fmt } from '../world/world.js';
 import { esc, towerIcon, itemIcon, pxi, elementIcon } from './util.js';
@@ -19,16 +18,10 @@ const COLUMNS = [
 ];
 
 // What the account server has done with an online run, shown under the title.
+// How the run was recorded; runs are played on the server, so a recorded run is
+// always one the server itself played.
 const VERIFY = {
-  uploading: ['pending', 'Uploading to your account…'],
-  waiting: ['pending', 'Offline: the run uploads when you reconnect'],
-  queued: ['pending', 'Verifying on the server…'],
-  verified: ['ok', 'Verified by the server'],
-  unverified: ['warn', 'Saved to your history only: the server did not verify it'],
-  deferred: ['warn', 'The server is busy: verification will run later'],
-  rejected: ['bad', 'The server could not verify this run'],
-  refused: ['bad', 'The server refused this run'],
-  local: ['warn', 'Not connected: saved on this device only'],
+  verified: ['ok', 'Recorded by the game server'],
 };
 
 const unlockName = (r) => {
@@ -54,8 +47,8 @@ export class EndScreen {
     });
   }
 
-  // result is recordRun's return value, or null for God mode runs. `verify` is the
-  // online status of the run (a VERIFY key), or null for runs kept in this browser.
+  // result is the server's record of the run, or null for God mode runs. `verify` is
+  // a VERIFY key, or null when the run was not recorded.
   show(sum, result, profile, verify = null) {
     this.sum = sum; this.result = result; this.profile = profile; this.verify = verify;
     this.tab = result?.earned.length ? 'achievements' : 'overview';

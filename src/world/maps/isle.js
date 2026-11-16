@@ -7,7 +7,7 @@ import {
   fbm, HALF_X, HALF_Z, distToRoute as routeDist, outside, instanced, buildPathRibbon, buildAirLane, riftMaterial,
   GROUND_ROUTE, BLOCKED_TILES, SPAWN, PORTAL, PORTAL_DIR, NEXUS, tileToWorld,
 } from './shared.js';
-import { MAP_CORNERS } from '../../sim/map-layout.js';
+import { MAP_CORNERS } from '../../shared/map-layout.js';
 
 const SUN_DIR = new THREE.Vector3(45, 55, 28).normalize();
 const FOG_COLOR = 0x2a2440, FOG_DENSITY = 0.0065;

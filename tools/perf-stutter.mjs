@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const env = process.env;
-const URL_ = env.URL || 'http://localhost:5317/';
+const URL_ = env.URL || 'http://localhost:5317/?local=1'; // the dev-only in-page game, so the scene can be scripted
 const THROTTLE = Number(env.THROTTLE || 4);
 const RUNS = Number(env.RUNS || 3);
 const TOWERS = Number(env.TOWERS || 12);
@@ -64,9 +64,9 @@ async function run(index) {
     // A dozen towers, mixed elements, preferring families with auras or autocasts so
     // their effects run; then three waves called back to back.
     const built = await ev(`(async () => {
-      const { game: g } = window.__youtd; g.cfg.mode = 'sandbox'; g.gold = 1e9; g.tomes = 1e6; g.lives = 1e9;
+      const { sim: g } = window.__youtd; g.cfg.mode = 'sandbox'; g.gold = 1e9; g.tomes = 1e6; g.lives = 1e9;
       const { FAMILIES } = await import('/src/data/towers.js');
-      const { COLS, ROWS, isBuildable } = await import('/src/sim/map-layout.js');
+      const { COLS, ROWS, isBuildable } = await import('/src/shared/map-layout.js');
       const fams = Object.values(FAMILIES).sort((a, b) => ((b.tiers[0].auras?.length || 0) + (b.tiers[0].autocasts?.length || 0)) - ((a.tiers[0].auras?.length || 0) + (a.tiers[0].autocasts?.length || 0)) || a.names[0].localeCompare(b.names[0]));
       const cells = []; for (let r = 0; r < ROWS; r += 2) for (let c = 0; c < COLS; c += 2) if (isBuildable(c, r)) cells.push([c, r]);
       const mid = cells[Math.floor(cells.length / 2)];
@@ -75,12 +75,12 @@ async function run(index) {
       for (const f of fams) { if (n >= ${TOWERS}) break; while (ci < cells.length && !g.build(f.tiers[0], cells[ci][0], cells[ci][1])) ci++; ci++; n++; await new Promise((r) => setTimeout(r, 150)); }
       return n;
     })()`);
-    await ev(`window.__youtd.hud.speed = ${SPEED}`);
+    await ev(`window.__youtd.hud.setSpeed(${SPEED})`);
     await sleep(1500);
     // Three waves of level-LEVEL creeps (tough enough to stay alive, so the waves
     // overlap), topped up to about 60 creeps for the rest of the run.
     await ev(`(async () => {
-      const g = window.__youtd.game;
+      const g = window.__youtd.sim;
       const { generateWave } = await import('/src/sim/waves.js');
       g.upcoming = [0, 1, 2, 3, 4, 5].map((i) => generateWave(${LEVEL} + i, g.cfg.difficulty, g.rng));
       g.callNextWave();

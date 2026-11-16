@@ -3,24 +3,18 @@
 
 import {
   ELEMENTS, ELEMENT_IDS, RARITIES, ATTACK_TYPES, ARMOR_TYPES, DAMAGE_MATRIX, RACES, SIZES, ECON, xpForLevel, TOWER_MAX_LEVEL,
-  MODIFIERS,
-} from '../data/constants.js';
-import { TOWERS, TOWER_LIST, FAMILIES, nextTier, describeAbility, revealsInvisible, REVEAL_FAMILIES, describeTowerMods } from '../data/towers.js';
-import { ITEMS, describeItem, describeMods } from '../data/items.js';
-import { describeSkill, describeEffect } from '../data/tower-skills.js';
-import { PERKS, PERK_LEVELS } from '../data/tower-perks.js';
-import { SPOILS } from '../data/boss-spoils.js';
-import { AUTO_TRANSMUTE_RARITIES } from '../sim/game.js';
-import { SPECIALS } from '../sim/waves.js';
-import { COLS, ROWS, TILE, GROUND_ROUTE, AIR_ROUTE, PORTAL, MAP_W, MAP_D } from '../sim/map-layout.js';
+  MODIFIERS, TOWERS, TOWER_LIST, FAMILIES, nextTier, revealsInvisible, REVEAL_FAMILIES, ITEMS, PERKS, PERK_LEVELS, SPOILS,
+  spoilText, AUTO_TRANSMUTE_RARITIES, SPECIALS,
+} from '../catalog/index.js';
+import { describeMods } from '../shared/mod-text.js';
+import { COLS, ROWS, TILE, GROUND_ROUTE, AIR_ROUTE, PORTAL, MAP_W, MAP_D } from '../shared/map-layout.js';
 import { fmt } from '../world/world.js';
 import { preloadTowerModel } from '../world/models.js';
 import { esc, towerIcon, itemIcon, pxi, elementIcon } from './util.js';
 import { EndScreen } from './end-screen.js';
 import { Scoreboard } from './scoreboard.js';
-import { nowValues } from './ability-now.js';
 
-// Escapes an ability line and styles its [[now]] values (see describeEffect).
+// Escapes an ability line and styles its [[now]] values (the server fills them in).
 const nowHtml = (line) => esc(line).replace(/ \[\[(.+?)\]\]/g, ' <b class="now" data-tip="Value for this tower now">$1</b>');
 const pctSigned = (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`;
 
@@ -77,15 +71,24 @@ export class HUD {
       const b = e.target.closest('[data-r]');
       if (!b || !this.game) return;
       this.audio.click();
-      const set = new Set(this.game.autoTransmute);
+      // Clicks before the server confirms the last one build on what was asked, and the
+      // menu shows it at once.
+      const set = new Set(this.atxWant || this.game.autoTransmute);
       if (set.has(b.dataset.r)) set.delete(b.dataset.r); else set.add(b.dataset.r);
-      this.game.command('autoTransmute', { rarities: [...set] });
+      this.atxWant = [...set];
+      this.game.command('autoTransmute', { rarities: this.atxWant });
+      this.renderAutoTransmute();
     });
     document.addEventListener('click', () => $('#autotx-menu').classList.add('hidden'));
     document.querySelectorAll('.speed button').forEach((b) => b.addEventListener('click', () => this.setSpeed(Number(b.dataset.speed))));
     $('#btn-transmute').addEventListener('click', () => {
       if (!this.game) return;
-      if (this.game.command('transmute', { items: [...this.transmuteSel] })) { this.transmuteSel.clear(); this.audio.item('rare'); } else this.audio.error();
+      if (this.transmuteSel.size !== 3) { this.toast('Select exactly 3 items (Shift-click)', 'error'); this.audio.error(); return; }
+      // The result arrives as a notice; a refusal as an error.
+      this.game.command('transmute', { items: [...this.transmuteSel] });
+      this.transmuteSel.clear();
+      this.audio.click();
+      this.renderStash(true);
     });
     // Tooltips
     const tip = $('#tooltip');
@@ -120,7 +123,7 @@ export class HUD {
   }
 
   renderAutoTransmute() {
-    const on = this.game.autoTransmute;
+    const on = this.atxWant || this.game.autoTransmute;
     $('#btn-autotx').classList.toggle('on', on.length > 0);
     // A short label keeps the Items header on one line; bars under it show the checked rarities.
     $('#btn-autotx').innerHTML = `Auto<span class="atx-dots">${AUTO_TRANSMUTE_RARITIES.map((r) => `<i class="${on.includes(r) ? 'on' : ''}" style="color:${RARITIES[r].css}"></i>`).join('')}</span>`;
@@ -147,20 +150,32 @@ export class HUD {
     this.sigs = {};
     this.element = 'nature';
     $('#r-wavemax').textContent = Number.isFinite(game.finalWave) ? ` / ${game.finalWave}` : '';
-    $('#btn-next').textContent = 'Start';
+    $('#btn-next').textContent = game.level > 0 ? 'Next wave' : 'Start';
     $('#btn-auto').classList.toggle('on', game.autoWave);
     game.on('autoWave', (on) => {
       $('#btn-auto').classList.toggle('on', on);
       this.toast(on ? 'Auto waves on: waves arrive on a timer' : 'Auto waves off: the next wave waits for a clear field', 'gold');
       this.onAutoWave?.(on);
     });
+    this.atxWant = null;
+    this.perkPending = null;
+    this.spoilPending = false;
     this.renderAutoTransmute();
     game.on('autoTransmute', (rarities) => {
+      // The server's answer; a click still on its way gets its own answer after this one.
+      if (this.atxWant && this.atxWant.join() === rarities.join()) this.atxWant = null;
       this.renderAutoTransmute();
       this.toast(rarities.length ? `Auto transmute: spare ${rarities.map((r) => RARITIES[r].name.toLowerCase()).join(', ')} items combine in threes` : 'Auto transmute off', 'gold');
     });
-    game.on('error', (msg) => { this.toast(msg, 'error'); this.audio.error(); });
-    game.on('notice', ({ text, kind }) => this.toast(text, kind));
+    // A refused choice unlocks its buttons again.
+    game.on('error', (msg) => {
+      this.toast(msg, 'error'); this.audio.error();
+      if (this.perkPending != null) { this.perkPending = null; this.sigs.sel = null; }
+      if (this.spoilPending) { this.spoilPending = false; this.sigs.spoils = null; }
+    });
+    game.on('notice', ({ text, kind, rarity }) => { this.toast(text, kind); if (kind === 'item' && rarity) this.audio.item(rarity); });
+    game.on('equip', () => this.audio.upgrade());
+    game.on('oil', () => this.audio.upgrade());
     game.on('waveStart', (w) => {
       if (!this.placing && !this.selectedItem) this.hint('');
       $('#btn-next').textContent = 'Next wave';
@@ -194,6 +209,7 @@ export class HUD {
       this.renderPerkQueue();
     });
     game.on('perkChosen', ({ tower, perk }) => {
+      if (this.perkPending === tower.uid) this.perkPending = null;
       this.world.fx.levelUp(tower);
       this.toast(`${tower.def.name} learned ${PERKS[perk].name}`, 'gold');
       this.sigs.sel = null;
@@ -203,6 +219,7 @@ export class HUD {
     game.on('trained', () => { this.sigs.sel = null; });
     game.on('spoilsReady', () => { this.sigs.spoils = null; this.renderSpoils(); });
     game.on('spoilChosen', (o) => {
+      this.spoilPending = false;
       this.sigs.spoils = null;
       this.renderSpoils();
       this.renderPerkQueue();
@@ -219,10 +236,24 @@ export class HUD {
     this.renderSelection(true);
   }
 
+  // Asks the server for a run speed (0 pauses); the buttons follow what it confirms.
   setSpeed(s) {
     this.speed = s;
-    document.querySelectorAll('.speed button').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === s));
+    this.game?.setSpeed(s);
+    this.renderSpeed();
     this.audio.click();
+  }
+
+  renderSpeed() {
+    const g = this.game;
+    const shown = g ? (g.paused ? 0 : g.speed) : this.speed;
+    if (this.shownSpeed === `${shown}/${this.speed}`) return;
+    this.shownSpeed = `${shown}/${this.speed}`;
+    document.querySelectorAll('.speed button').forEach((b) => {
+      const n = Number(b.dataset.speed);
+      b.classList.toggle('on', n === shown);
+      b.classList.toggle('pending', n === this.speed && n !== shown);
+    });
   }
 
   // ---------------------------------------------------------------- messages
@@ -282,6 +313,7 @@ export class HUD {
     $('#btn-next').disabled = g.level >= g.finalWave || g.isOver();
     $('#btn-finish').classList.toggle('hidden', g.isOver() || !g.secured());
     if (g.phase === 'prep') $('#btn-next').classList.add('pulse');
+    this.renderSpeed();
     this.scoreboard.update(g, dt);
 
     if (this.tick > 0.2) {
@@ -328,7 +360,7 @@ export class HUD {
     if (this.element === 'draft') {
       head.innerHTML = `<div><div class="eh-name" style="color:var(--gold)">Draft</div><div class="eh-lvl">${ECON.rollCount} new towers arrive each wave</div></div>
         <button class="btn" id="btn-reroll" data-tip="Replace your draft with new random towers.">Reroll · ${ECON.rerollCost} ${TOMES}</button>`;
-      $('#btn-reroll').addEventListener('click', () => { if (g.command('reroll')) this.audio.research(); });
+      $('#btn-reroll').addEventListener('click', () => { g.command('reroll'); this.audio.research(); });
     } else {
       const el = ELEMENTS[this.element];
       const lv = g.research[this.element];
@@ -415,17 +447,25 @@ export class HUD {
         const d = ITEMS[o.item.id];
         return `<button class="spoil r-${d.rarity}" data-spoil="${i}">
           <span class="sp-icon">${itemIcon(d)}</span><span class="sp-tag" style="color:${RARITIES[d.rarity].css}">${RARITIES[d.rarity].name} ${d.kind === 'oil' ? 'potion' : 'item'}</span>
-          <b class="r-${d.rarity}">${esc(d.name)}</b><ul>${describeItem(d).map((l) => `<li>${esc(l)}</li>`).join('')}</ul></button>`;
+          <b class="r-${d.rarity}">${esc(d.name)}</b><ul>${d.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></button>`;
       }
       const sp = SPOILS[o.type];
       return `<button class="spoil" data-spoil="${i}"><span class="sp-icon">${pxi(`spoil-${o.type}`, sp.icon)}</span><span class="sp-tag">Reward</span>
-        <b>${sp.name}</b><ul><li>${esc(sp.desc(o.value))}</li></ul></button>`;
+        <b>${sp.name}</b><ul><li>${esc(spoilText(o.type, o.value))}</li></ul></button>`;
     };
     box.innerHTML = `<div class="sp-head"><span class="sp-title">${offer.challenge ? '✪ Challenge Spoils' : '☠ Boss Spoils'}</span>
         <span class="sp-sub">Wave ${offer.level} · choose one reward</span>
         ${g.spoils.length > 1 ? `<span class="sp-count">${g.spoils.length} waiting</span>` : ''}</div>
       <div class="sp-list">${offer.options.map(card).join('')}</div>`;
-    box.querySelectorAll('[data-spoil]').forEach((b) => b.addEventListener('click', () => g.command('spoil', { idx: Number(b.dataset.spoil) })));
+    // One choice per offer: the buttons lock until the server answers, so a second click
+    // cannot take a reward from the next offer.
+    box.querySelectorAll('[data-spoil]').forEach((b) => b.addEventListener('click', () => {
+      if (this.spoilPending) return;
+      this.spoilPending = true;
+      box.querySelectorAll('[data-spoil]').forEach((x) => { x.disabled = true; });
+      b.classList.add('chosen');
+      g.command('spoil', { idx: Number(b.dataset.spoil) });
+    }));
   }
 
   // ---------------------------------------------------------------- invisible-enemy guide
@@ -446,8 +486,9 @@ export class HUD {
     const show = threat && (!covered || unseen > 0) && this.alertDismissed !== threat.level;
     if (!show) { box.classList.add('hidden'); this.sigs.alert = null; return; }
     const active = g.activeWaves.some((w) => w.def === threat);
-    const sig = [threat.level, covered, unseen, active, Math.floor(g.gold / 10), JSON.stringify(g.research), g.towerStash.join()].join('|');
+    const sig = [threat.level, covered, unseen, active, JSON.stringify(g.research), g.towerStash.join()].join('|');
     if (sig === this.sigs.alert && !box.classList.contains('hidden')) return;
+    if (box.querySelector('button:hover')) return;
     this.sigs.alert = sig;
     box.classList.remove('hidden');
     box.classList.toggle('ok', covered);
@@ -464,10 +505,9 @@ export class HUD {
       <div class="al-towers">${options.map((d) => {
         const el = ELEMENTS[d.element];
         const locked = g.cfg.mode === 'random' ? !g.towerStash.some((id) => TOWERS[id].family === d.family) : g.research[d.element] < d.reqLevel;
-        const reveal = d.abilities.find((a) => a.type === 'reveal');
         const note = g.cfg.mode === 'random' ? (locked ? 'not in draft' : 'in your draft') : locked ? `needs ${el.name} Lv ${d.reqLevel}` : `${d.totalCost} gold`;
         return `<button class="al-tower ${locked ? 'locked' : ''}" data-fam="${d.family}" data-tt="tower:${d.id}">
-          <span style="color:${el.css}">${towerIcon(d)}</span><span><b>${esc(d.name)}</b><small>${RARITIES[d.rarity].name} ${el.name} · sees ${reveal.radius.toFixed(1)} · ${note}</small></span></button>`;
+          <span style="color:${el.css}">${towerIcon(d)}</span><span><b>${esc(d.name)}</b><small>${RARITIES[d.rarity].name} ${el.name} · sees ${d.reveal.toFixed(1)} · ${note}</small></span></button>`;
       }).join('')}</div>`;
     box.querySelector('.al-close').addEventListener('click', () => { this.alertDismissed = threat.level; box.classList.add('hidden'); });
     box.querySelectorAll('.al-tower').forEach((b) => b.addEventListener('click', () => this.guideToFamily(b.dataset.fam)));
@@ -582,7 +622,7 @@ export class HUD {
         if (d.kind === 'consumable') { g.command('use', { item: uid }); return; }
         if (this.selection?.type === 'tower') {
           const t = g.towers.get(this.selection.uid);
-          if (t && g.command('equip', { item: uid, tower: t.uid })) { this.audio.upgrade(); this.selectedItem = null; return; }
+          if (t) { g.command('equip', { item: uid, tower: t.uid }); this.selectedItem = null; this.hint(''); this.renderStash(true); return; }
         }
         this.selectedItem = this.selectedItem === uid ? null : uid;
         this.hint(this.selectedItem ? 'Click a tower to give it this item · <b>Right click</b> to cancel' : '');
@@ -614,6 +654,9 @@ export class HUD {
         g.itemActives(t).map((a) => `${Math.ceil(a.cd * 4)}${a.auto}${a.item.state?.charges ?? ''}`).join(), t.buffs.map((b) => b.key).join(),
         t.perks.join(), (t.perkOffer || []).join(), g.itemSlots(), g.trainLocked()].join('|');
       if (!force && sig === this.sigs.sel) return;
+      // Rebuilding under the pointer swallows the click being made, so a mere change of
+      // numbers waits for the pointer; an event's redraw (signature cleared) does not.
+      if (!force && this.sigs.sel !== null && box.querySelector('button:hover')) return;
       this.sigs.sel = sig;
       box.classList.remove('hidden');
       this._renderTower(box, t);
@@ -628,7 +671,6 @@ export class HUD {
   _renderTower(box, t) {
     const g = this.game;
     const d = t.def, s = t.stats, el = ELEMENTS[d.element], r = RARITIES[d.rarity];
-    const now = nowValues(t);
     const next = nextTier(d.id);
     const itemActs = g.itemActives(t);
     const upErr = next ? g.upgradeCheck(t) : 'Max tier';
@@ -655,10 +697,10 @@ export class HUD {
           <div><span>Dealt</span><b>${fmt(t.damageDealt)}</b></div>
           ${this._extraStats(s)}
         </div>
-        <div class="abil">${describeTowerMods(d).map((l) => `<div>${esc(l)}</div>`).join('')}${d.abilities.map((a) => `<div>${nowHtml(describeAbility(a, now))}</div>`).join('')}
+        <div class="abil">${d.modLines.map((l) => `<div>${esc(l)}</div>`).join('')}${(t.abil || d.abilLines).map((l) => `<div>${nowHtml(l)}</div>`).join('')}
           ${d.pending.length ? `<div class="pending" data-tip="This ability exists in the original YouTD and will be ported in a later batch.">Not yet ported: ${esc(d.pending.join(', '))}</div>` : ''}</div>${oil}
-        ${t.perkOffer ? `<div class="perk-offer"><div class="po-title">Level ${PERK_LEVELS[t.perks.length]} perk: choose one</div>
-          <div class="po-list">${t.perkOffer.map((id) => `<button class="perk" data-perk="${id}"><span>${pxi(`perk-${id}`, PERKS[id].icon)}</span><b>${PERKS[id].name}</b><small>${PERKS[id].desc}</small></button>`).join('')}</div></div>` : ''}
+        ${t.perkOffer ? `<div class="perk-offer" style="--glow-at:${-((performance.now() / 1000) % 1.6).toFixed(2)}s"><div class="po-title">Level ${PERK_LEVELS[t.perks.length]} perk: choose one</div>
+          <div class="po-list">${t.perkOffer.map((id) => `<button class="perk" data-perk="${id}" ${this.perkPending === t.uid ? 'disabled' : ''}><span>${pxi(`perk-${id}`, PERKS[id].icon)}</span><b>${PERKS[id].name}</b><small>${PERKS[id].desc}</small></button>`).join('')}</div></div>` : ''}
         ${t.perks.length ? `<div class="perks">${t.perks.map((id) => `<span data-tip="${esc(PERKS[id].desc)}">${pxi(`perk-${id}`, PERKS[id].icon)} ${PERKS[id].name}</span>`).join('')}
           ${PERK_LEVELS.filter((l) => l > t.level).slice(0, 1).map((l) => `<em>next perk at level ${l}</em>`).join('')}</div>` : t.perkOffer ? '' : `<div class="perks"><em>First perk at level ${PERK_LEVELS[0]}</em></div>`}
         ${t.buffs.length ? `<div class="buffs">${t.buffs.map((b) => `<span data-tip="${esc(describeMods(b.mods).join(', '))}">${esc(b.label || b.key)} ${Math.ceil(b.t)}s</span>`).join('')}</div>` : ''}
@@ -669,10 +711,10 @@ export class HUD {
             ? `<div class="slot r-${ITEMS[it.id].rarity}" data-slot="${i}" data-tt="item:${it.id}:${it.uid}">${itemIcon(ITEMS[it.id])}</div>`
             : `<div class="slot empty" data-slot="${i}" data-tip="Empty item slot. Click an item in your stash, or drag one here."></div>`).join('')}</div>
           ${t.actives.length || itemActs.length ? `<div class="actives">${t.actives.map((a, i) => `<button class="act ${a.auto ? 'auto' : ''} ${t.mana < a.def.mana ? 'nomana' : ''}" data-act="${i}"
-              data-tip="${esc(`${a.def.name} — ${a.def.desc} (${a.def.mana} mana, ${a.def.cd}s cooldown).${(() => { const v = [...describeEffect(a.def.effect || {}, now).matchAll(/\[\[(.+?)\]\]/g)].map((m) => m[1]); return v.length ? ` Now: ${v.join(', ')}.` : ''; })()} Click to cast [${'FG'[i]}], right-click to toggle autocast.`)}">
+              data-tip="${esc(`${a.def.name} — ${a.def.desc} (${a.def.mana} mana, ${a.def.cd}s cooldown).${t.actNow?.[i]?.length ? ` Now: ${t.actNow[i].join(', ')}.` : ''} Click to cast [${'FG'[i]}], right-click to toggle autocast.`)}">
               ${pxi(`skill-${a.def.id}`, a.def.icon)}<span class="key">${'FG'[i]}</span><span class="mana">${a.def.mana}</span>
               <span class="cdsweep" style="--cd:${a.cd > 0 ? (a.cd / a.def.cd) * 360 : 0}deg"></span></button>`).join('')}${itemActs.map((a, i) => `<button class="act item-act r-${ITEMS[a.item.id].rarity} ${a.auto ? 'auto' : ''}" data-iact="${i}"
-              data-tip="${esc(`${ITEMS[a.item.id].name}: ${describeSkill(a.proc)}`)}">
+              data-tip="${esc(`${ITEMS[a.item.id].name}: ${a.proc.desc}`)}">
               ${a.proc.pxi ? pxi(a.proc.pxi, a.proc.icon) : a.proc.icon || itemIcon(ITEMS[a.item.id])}${a.item.state?.charges != null ? `<span class="mana">${a.item.state.charges}</span>` : ''}
               <span class="cdsweep" style="--cd:${a.cd > 0 && a.proc.icd > 1 ? (a.cd / a.proc.icd) * 360 : 0}deg"></span></button>`).join('')}</div>` : ''}
           <div class="prio">${prios.map(([k, n]) => `<button data-prio="${k}" class="${t.priority === k ? 'on' : ''}" data-tip="Target the ${n.toLowerCase()} creep in range">${n}</button>`).join('')}</div>
@@ -687,42 +729,47 @@ export class HUD {
       </div>`;
     box.querySelectorAll('[data-act]').forEach((b) => {
       const i = Number(b.dataset.act);
-      b.addEventListener('click', () => { if (g.command('cast', { tower: t.uid, idx: i })) this.sigs.sel = null; });
-      b.addEventListener('contextmenu', (e) => { e.preventDefault(); const on = g.command('autocast', { tower: t.uid, idx: i }); this.toast(`Autocast ${on ? 'on' : 'off'}: ${t.actives[i].def.name}`); this.audio.click(); this.renderSelection(true); });
+      b.addEventListener('click', () => { g.command('cast', { tower: t.uid, idx: i }); this.sigs.sel = null; });
+      b.addEventListener('contextmenu', (e) => { e.preventDefault(); const on = !t.actives[i].auto; g.command('autocast', { tower: t.uid, idx: i }); this.toast(`Autocast ${on ? 'on' : 'off'}: ${t.actives[i].def.name}`); this.audio.click(); });
     });
     box.querySelectorAll('[data-iact]').forEach((b) => {
       const i = Number(b.dataset.iact);
-      b.addEventListener('click', () => { if (g.command('castItem', { tower: t.uid, idx: i })) this.audio.click(); this.renderSelection(true); });
-      b.addEventListener('contextmenu', (e) => { e.preventDefault(); const on = g.command('itemAuto', { tower: t.uid, idx: i }); this.toast(`Autocast ${on ? 'on' : 'off'}: ${itemActs[i].proc.name}`); this.audio.click(); this.renderSelection(true); });
+      b.addEventListener('click', () => { g.command('castItem', { tower: t.uid, idx: i }); this.audio.click(); });
+      b.addEventListener('contextmenu', (e) => { e.preventDefault(); const on = !itemActs[i].auto; g.command('itemAuto', { tower: t.uid, idx: i }); this.toast(`Autocast ${on ? 'on' : 'off'}: ${itemActs[i].proc.name}`); this.audio.click(); });
     });
-    box.querySelectorAll('[data-prio]').forEach((b) => b.addEventListener('click', () => { g.command('priority', { tower: t.uid, prio: b.dataset.prio }); this.audio.click(); this.renderSelection(true); }));
+    box.querySelectorAll('[data-prio]').forEach((b) => b.addEventListener('click', () => { g.command('priority', { tower: t.uid, prio: b.dataset.prio }); this.audio.click(); }));
     box.querySelectorAll('.islots .slot').forEach((sl) => {
       const i = Number(sl.dataset.slot);
       sl.addEventListener('click', () => {
-        if (this.selectedItem) { if (g.command('equip', { item: this.selectedItem, tower: t.uid, slot: i })) { this.audio.upgrade(); this.selectedItem = null; this.hint(''); } }
+        if (this.selectedItem) { g.command('equip', { item: this.selectedItem, tower: t.uid, slot: i }); this.selectedItem = null; this.hint(''); this.renderStash(true); }
         else if (t.items[i]) { g.command('unequip', { tower: t.uid, slot: i }); this.audio.click(); }
       });
       sl.addEventListener('dragover', (e) => e.preventDefault());
       sl.addEventListener('drop', (e) => {
         e.preventDefault();
         const uid = Number(e.dataTransfer.getData('text/item'));
-        if (uid && g.command('equip', { item: uid, tower: t.uid, slot: i })) this.audio.upgrade();
+        if (uid) g.command('equip', { item: uid, tower: t.uid, slot: i });
       });
     });
     $('#btn-upgrade')?.addEventListener('click', () => this.upgradeSelected());
     $('#btn-sell').addEventListener('click', () => this.sellSelected());
     $('#btn-train')?.addEventListener('click', () => this.trainSelected());
     $('#btn-train-max')?.addEventListener('click', () => this.trainSelected(true));
-    box.querySelectorAll('[data-perk]').forEach((b) => b.addEventListener('click', () => { g.command('perk', { tower: t.uid, perk: b.dataset.perk }); this.audio.upgrade(); }));
+    box.querySelectorAll('[data-perk]').forEach((b) => b.addEventListener('click', () => {
+      if (this.perkPending === t.uid) return;
+      this.perkPending = t.uid;
+      box.querySelectorAll('[data-perk]').forEach((x) => { x.disabled = true; });
+      b.classList.add('chosen');
+      g.command('perk', { tower: t.uid, perk: b.dataset.perk });
+      this.audio.upgrade();
+    }));
   }
 
   // Spell damage bonus and spell crit, kept apart from attack damage: shown for towers
   // whose abilities deal spell damage, or once something gives a spell bonus.
   _spellStats(t) {
     const s = t.stats;
-    const casts = (e) => e && (e.kind === 'multi' ? e.effects?.some(casts)
-      : (['spellDamage', 'chainSpell', 'zone'].includes(e.kind) || (e.kind === 'bolts' && !e.attack) || !!e.dot) && (e.flat || e.mult || e.dot));
-    const hasSpell = t.def.abilities.some((a) => casts(a.effect)) || t.def.actives?.some((a) => casts(a.effect)) || s.spell || s.spellCritMult;
+    const hasSpell = t.def.spell || s.spell || s.spellCritMult;
     if (!hasSpell) return '';
     return `<div data-tip="Bonus to all spell damage from this tower, flat or attack-based."><span>Spell dmg</span><b>${pctSigned(s.spell)}</b></div>
           <div data-tip="Spell crit: chance and damage multiplier. Multicrit applies to attacks only."><span>Spell crit</span><b>${Math.round(s.spellCrit * 100)}% ×${(1.5 + (s.spellCritMult || 0)).toFixed(1)}</b></div>`;
@@ -777,19 +824,23 @@ export class HUD {
   }
 
   trainSelected(max = false) {
-    const t = this.selection?.type === 'tower' && this.game.towers.get(this.selection.uid);
+    const g = this.game;
+    const t = this.selection?.type === 'tower' && g.towers.get(this.selection.uid);
     if (!t) return;
     const before = t.level;
-    const gold = this.game.gold;
-    if (!max) { if (this.game.command('train', { tower: t.uid })) this.audio.levelUp(); return; }
-    if (!this.game.command('trainMax', { tower: t.uid })) return;
-    this.audio.levelUp();
-    this.toast(`Trained to level ${t.level} (+${t.level - before}) · ${fmt(gold - this.game.gold)} gold`, 'gold');
+    const gold = g.gold;
+    if (!max) { g.command('train', { tower: t.uid }); return; }
+    g.command('trainMax', { tower: t.uid });
+    // The levels bought show once the server's answer has arrived.
+    clearTimeout(this.trainToast);
+    this.trainToast = setTimeout(() => {
+      if (this.game === g && g.towers.get(t.uid) === t && t.level > before) this.toast(`Trained to level ${t.level} (+${t.level - before}) · ${fmt(gold - g.gold)} gold`, 'gold');
+    }, 700);
   }
 
   upgradeSelected() {
     const t = this.selection?.type === 'tower' && this.game.towers.get(this.selection.uid);
-    if (t && this.game.command('upgrade', { tower: t.uid })) this.sigs.sel = null;
+    if (t) { this.game.command('upgrade', { tower: t.uid }); this.sigs.sel = null; }
   }
 
   sellSelected() {
@@ -819,7 +870,7 @@ export class HUD {
           ${good.length ? `<span>Strong vs</span><b class="good">${good.join(', ')}</b>` : ''}
           ${bad.length ? `<span>Weak vs</span><b class="bad">${bad.join(', ')}</b>` : ''}
         </div>
-        ${d.abilities.length || d.levelMods.length ? `<div style="margin-top:6px">${[...describeTowerMods(d), ...d.abilities.map((a) => describeAbility(a))].map((l) => `<div>◆ ${esc(l)}</div>`).join('')}</div>` : ''}
+        ${d.modLines.length || d.abilLines.length ? `<div style="margin-top:6px">${[...d.modLines, ...d.abilLines].map((l) => `<div>◆ ${esc(l)}</div>`).join('')}</div>` : ''}
         ${d.pending.length ? `<div class="bad" style="margin-top:4px">Not yet ported: ${esc(d.pending.join(', '))}</div>` : ''}
         ${(d.actives || []).map((a) => `<div style="margin-top:4px;color:#9fd0ff">${pxi(`skill-${a.id}`, a.icon)} <b>${esc(a.name)}</b> (active, ${a.mana} mana, ${a.cd}s): ${esc(a.desc)}</div>`).join('')}
         ${req}<div class="tt-lore">Original YouTD tower by ${esc(d.author)}.</div>`;
@@ -831,7 +882,7 @@ export class HUD {
       const grown = inst?.bound ? `<div class="good" style="margin-top:4px">Grown so far: ${describeMods(inst.bound).join(', ')}</div>` : '';
       const r = RARITIES[d.rarity];
       return `<h4 style="color:${r.css};display:flex;align-items:center;gap:6px">${itemIcon(d)}${esc(d.name)}</h4><div class="tt-sub">${r.name} ${d.kind === 'equip' ? 'equipment' : d.kind}</div>
-        ${describeItem(d).map((l) => `<div>${esc(l)}</div>`).join('')}
+        ${d.lines.map((l) => `<div>${esc(l)}</div>`).join('')}
         ${grown}${d.kind === 'equip' ? '<div class="tt-sub" style="margin-top:6px">Shift-click to select for Transmute.</div>' : ''}
         ${d.author ? `<div class="tt-lore">Original YouTD item by ${esc(d.author)}.</div>` : ''}`;
     }
@@ -876,14 +927,5 @@ export class HUD {
     }
     this.endPending = null;
     (this.endScreen ||= new EndScreen()).show(sum, result, profile, verify);
-  }
-
-  // Updates the online verification line of the end screen, if it is open.
-  setRunVerify(status) {
-    if (this.endPending) { this.endPending.verify = status; return; }
-    const end = this.endScreen;
-    if (!end || $('#endscreen').classList.contains('hidden')) return;
-    end.verify = status;
-    end.render();
   }
 }

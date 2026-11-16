@@ -1,4 +1,4 @@
-import { MUSIC_TRACKS } from '../data/music-tracks.js';
+import { MUSIC_TRACKS } from '../catalog/music-tracks.js';
 
 // Audio: sound effects are synthesised with WebAudio; music is a licensed playlist.
 

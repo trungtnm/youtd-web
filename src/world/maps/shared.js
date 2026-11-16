@@ -1,5 +1,5 @@
 // Helpers shared by the map themes in this folder. Every map uses the same
-// gameplay layout (src/sim/map-layout.js); only the scenery differs.
+// gameplay layout (src/shared/map-layout.js); only the scenery differs.
 //
 // A map module default-exports:
 //   id, name, desc        shown on the setup screen
@@ -15,7 +15,7 @@
 //   update(env, T)        per-frame animation of the map's own objects
 
 import * as THREE from 'three';
-import { TILE, COLS, ROWS, GROUND_ROUTE, AIR_ROUTE, PATH_TILES, BLOCKED_TILES, SPAWN, PORTAL, PORTAL_DIR, NEXUS, tileToWorld } from '../../sim/map-layout.js';
+import { TILE, COLS, ROWS, GROUND_ROUTE, AIR_ROUTE, PATH_TILES, BLOCKED_TILES, SPAWN, PORTAL, PORTAL_DIR, NEXUS, tileToWorld } from '../../shared/map-layout.js';
 
 // ------------------------------------------------------------------ noise
 export function hash(x, z) {

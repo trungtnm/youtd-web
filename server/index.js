@@ -3,8 +3,12 @@
 // and /api/* over HTTP, the verify queue (verifier threads), the 15-minute cron, D1
 // (SQLite file), R2 (directory) and the Cache API (memory).
 //
+// The play server (server/play/) runs every run in worker threads and streams it to
+// the browser over a WebSocket on /api/play/ws.
+//
 // Environment: PORT (8787), HOST (127.0.0.1), DATA_DIR (.data), DIST_DIR (dist),
 // QUEUE_CONCURRENCY (2), TRUST_PROXY (1 behind nginx: client IP from X-Real-IP),
+// PLAY_THREADS (cores - 1), PLAY_MAX_SESSIONS (100 playing at once),
 // BACKUP_KEEP (14 daily backups), TEST_SCHEDULED (1: GET /cdn-cgi/handler/scheduled runs the cron).
 
 import http from 'node:http';
@@ -19,6 +23,7 @@ import { ROOT, createEnv, dataDir, execContext } from './env.js';
 import { migrate, backupTo } from './migrate.js';
 import { createAssets } from './assets.js';
 import { memoryCache } from './cache.js';
+import { createPlayHost, PLAY_PATH } from './play/host.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -164,6 +169,11 @@ const server = http.createServer(async (req, res) => {
     else res.destroy();
   }
 });
+const play = createPlayHost({ env, dataDir: DATA, clientIp: (req) => (TRUST_PROXY && req.headers['x-real-ip']) || req.socket.remoteAddress || '' });
+server.on('upgrade', (req, socket, head) => {
+  if ((req.url || '').split('?')[0] === PLAY_PATH) play.upgrade(req, socket, head);
+  else socket.destroy();
+});
 server.requestTimeout = 60_000;
 server.headersTimeout = 20_000;
 server.listen(PORT, HOST, () => console.log(`youtd server on http://${HOST}:${PORT} (build ${SIM_BUILD}, data ${DATA}, ${CONCURRENCY} verifiers)`));
@@ -175,6 +185,8 @@ async function shutdown(signal) {
   clearTimeout(cronTimer);
   server.close();
   server.closeIdleConnections();
+  // Live runs save their commands and summary; they resume after the restart.
+  await play.close();
   // A replay cut short keeps its lease and is re-delivered after the lease runs out.
   await Promise.all(verifiers.map((w) => w.terminate()));
   await cronRunning;

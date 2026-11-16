@@ -1,18 +1,16 @@
-// Online account state: the signed-in (or guest) player, their server profile, run
-// tickets and the outbox of finished runs waiting to upload. Without a reachable
-// server the game keeps working offline on the profile stored in this browser.
+// Online account state: the signed-in (or guest) player and their server profile.
+// Runs are played on the server (src/net/play.js), which records their results; the
+// profile kept in this browser is only a copy of the server's, shown while offline.
 
-import { Emitter } from '../sim/rng.js';
+import { Emitter } from '../shared/emitter.js';
 import { sanitize } from '../meta/profile.js';
-import { api, ApiError, gzipJson, toBase64, fromBase64 } from './api.js';
-import { SIM_BUILD } from '../sim/sim-build.js';
+import { api, ApiError, fromBase64 } from './api.js';
+import { CATALOG_ID } from '../catalog/index.js';
 
 const CACHE_KEY = 'youtd-reforged-online';  // last known { user, profile }, shown while offline
-const OUTBOX_KEY = 'youtd-reforged-outbox'; // [{ runId, tick, body, at }]: gzip uploads not yet accepted
-const OUTBOX_MAX = 20;
-const POLL_MS = 2000;
-const POLL_FOR_MS = 120_000;
-const FINAL = new Set(['verified', 'rejected', 'unverified', 'deferred']);
+// Uploads queued by builds that ran the game in the browser. They are sent once more
+// while the server still accepts their tickets (7 days after the switch), then dropped.
+const OLD_OUTBOX_KEY = 'youtd-reforged-outbox';
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -24,11 +22,7 @@ export class Online extends Emitter {
     this.user = null;
     this.profile = null;      // sanitized server profile
     this.pending = [];
-    this.verify = 'all';      // the server's budget mode: all | important | paused
     this.outdated = false;    // the server runs a newer game build than this tab
-    this.outbox = read(OUTBOX_KEY, []).filter((e) => e && typeof e.runId === 'string' && typeof e.body === 'string');
-    this.memoryOutbox = null; // used when storage refuses the outbox
-    this.retryMs = 15_000;
     const cache = read(CACHE_KEY, null);
     if (cache?.user && cache.profile) { this.user = cache.user; this.profile = sanitize(cache.profile); }
     window.addEventListener('online', () => this.init());
@@ -48,8 +42,8 @@ export class Online extends Emitter {
 
   // True when the account can be used right now.
   get ready() { return this.status === 'online' && !!this.user; }
-  // True when new runs can be verified: a tab left open across a deploy runs an older
-  // simulation than the server and has to reload first.
+  // True when runs can start: a tab left open across a deploy shows an older catalog
+  // than the server plays and has to reload first.
   get canStartRuns() { return this.ready && !this.outdated; }
   // A signed-in account that has not chosen its display name yet.
   get needsName() { return this.ready && !this.user.guest && !this.user.named; }
@@ -67,13 +61,29 @@ export class Online extends Emitter {
       this.status = 'offline';
     }
     this.emit('change');
-    if (this.status === 'online') this.flush();
+    if (this.status === 'online') this.flushOldOutbox();
+  }
+
+  async flushOldOutbox() {
+    const box = read(OLD_OUTBOX_KEY, []);
+    if (!Array.isArray(box) || !box.length) return;
+    const keep = [];
+    for (const e of box) {
+      if (!e || typeof e.body !== 'string') continue;
+      try {
+        await api('/runs/submit', { method: 'POST', raw: fromBase64(e.body), contentType: 'application/gzip', timeout: 30_000 });
+      } catch (err) {
+        // Network trouble and server errors keep the entry for the next visit.
+        if (!(err instanceof ApiError) || err.status === 0 || err.status === 429 || err.status >= 500) keep.push(e);
+      }
+    }
+    if (keep.length) write(OLD_OUTBOX_KEY, keep); else try { localStorage.removeItem(OLD_OUTBOX_KEY); } catch { /* storage unavailable */ }
+    this.refreshProfile().catch(() => {});
   }
 
   setMe(me) {
     this.user = me.user;
-    this.verify = me.verify || 'all';
-    this.outdated = typeof me.build === 'string' && me.build !== SIM_BUILD;
+    this.outdated = typeof me.catalog === 'string' && me.catalog !== CATALOG_ID;
   }
 
   async refreshProfile() {
@@ -83,87 +93,6 @@ export class Online extends Emitter {
     write(CACHE_KEY, { user: this.user, profile: this.profile });
     this.emit('profile', this.profile);
     return this.profile;
-  }
-
-  // ---------------------------------------------------------------- runs
-
-  // Asks the server for a run ticket and seed. Returns { runId, ticket, seed, cfg } or { error }.
-  async startRun(cfg, weekly = false) {
-    if (!this.canStartRuns) return { error: this.outdated ? 'outdated' : 'offline' };
-    try {
-      const t = await api('/runs/start', { method: 'POST', body: { cfg, weekly }, timeout: 6000 });
-      if (t.build !== SIM_BUILD) { this.outdated = true; this.emit('change'); return { error: 'outdated' }; }
-      return t;
-    } catch (e) {
-      if (e.status === 0) { this.status = 'offline'; this.emit('change'); }
-      return { error: e.code, message: e.message };
-    }
-  }
-
-  // Queues a finished (or continued) run for upload. A continued run's longer log is
-  // queued after its victory log rather than replacing it: the server records the
-  // victory (record, leaderboard) from the first and only adds the rest from the second.
-  async submitRun({ runId, ticket, log, claim }) {
-    const body = toBase64(await gzipJson({ ticket, log, claim }));
-    const tick = log.end.tick;
-    const box = this.queue().filter((e) => e.runId !== runId || e.tick !== tick);
-    box.push({ runId, tick, body, at: Date.now() });
-    this.saveOutbox(box.slice(-OUTBOX_MAX));
-    this.emit('runStatus', { runId, status: 'uploading' });
-    this.flush();
-  }
-
-  queue() { return this.memoryOutbox || this.outbox; }
-
-  saveOutbox(box) {
-    this.outbox = box;
-    this.memoryOutbox = write(OUTBOX_KEY, box) ? null : box;
-  }
-
-  async flush() {
-    if (this.flushing || !this.ready) return;
-    this.flushing = true;
-    try {
-      for (const entry of [...this.queue()]) {
-        let res;
-        try {
-          res = await api('/runs/submit', { method: 'POST', raw: fromBase64(entry.body), contentType: 'application/gzip', timeout: 30_000 });
-        } catch (e) {
-          // Network trouble, rate limits and server errors keep the run for a later try.
-          if (!(e instanceof ApiError) || e.status === 0 || e.status === 429 || e.status >= 500) {
-            this.emit('runStatus', { runId: entry.runId, status: 'waiting' });
-            clearTimeout(this.retryTimer);
-            this.retryTimer = setTimeout(() => this.flush(), this.retryMs);
-            this.retryMs = Math.min(10 * 60_000, this.retryMs * 2);
-            break;
-          }
-          res = { runId: entry.runId, status: 'refused', error: e.code, message: e.message };
-        }
-        this.retryMs = 15_000;
-        this.saveOutbox(this.queue().filter((e) => e.runId !== entry.runId || e.at !== entry.at));
-        this.emit('runStatus', res);
-        if (res.status === 'queued') this.poll(res.runId);
-        else if (res.status !== 'refused') this.refreshProfile().catch(() => {});
-      }
-    } finally {
-      this.flushing = false;
-    }
-  }
-
-  // Follows a queued run until the server has verified (or refused) it.
-  async poll(runId) {
-    const until = Date.now() + POLL_FOR_MS;
-    while (Date.now() < until) {
-      await new Promise((r) => setTimeout(r, POLL_MS));
-      let run;
-      try { run = await api(`/runs/${encodeURIComponent(runId)}`); } catch { continue; }
-      if (FINAL.has(run.status)) {
-        await this.refreshProfile().catch(() => {});
-        this.emit('runStatus', run);
-        return run;
-      }
-    }
-    return null;
   }
 
   // ---------------------------------------------------------------- account
@@ -205,8 +134,8 @@ export class Online extends Emitter {
 
   async deleteAccount() {
     await api('/account', { method: 'DELETE', body: { confirm: 'DELETE' } });
-    try { localStorage.removeItem(CACHE_KEY); localStorage.removeItem(OUTBOX_KEY); } catch { /* storage unavailable */ }
-    this.user = null; this.profile = null; this.outbox = []; this.memoryOutbox = null;
+    try { localStorage.removeItem(CACHE_KEY); localStorage.removeItem(OLD_OUTBOX_KEY); } catch { /* storage unavailable */ }
+    this.user = null; this.profile = null;
     await this.init();
   }
 

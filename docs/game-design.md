@@ -17,6 +17,13 @@ towers. There is no tower limit, but untrained and unequipped towers are weak.
 - God mode (testing): every element mastered, 10M gold, 2000 tomes. Nothing is
   recorded.
 
+Every run is played on the game server ([online.md](online.md)); there is no
+offline play. The server applies an action at the next step of its 100 ms clock and
+the screen shows the result about 100 ms after that, so an action takes effect
+roughly 100-250 ms after the click, plus the network round trip. The placement
+preview, selection, menus and tooltips stay instant. Speed (1x-3x) and pause act on
+the server's clock; the run pauses while the settings are open or the tab is hidden.
+
 ## Economy
 
 | Resource | Source | Spent on |

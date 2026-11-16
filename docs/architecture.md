@@ -1,27 +1,72 @@
 # Architecture
 
 YouTD Reforged is a browser tower-defense game built with three.js and Vite. The
-code is plain JavaScript ES modules with no framework.
+code is plain JavaScript ES modules with no framework. The game server runs every
+run; the browser draws it from a stream (see [Client and server](#client-and-server)).
 
 ## Layers
 
 | Layer | Path | Responsibility |
 |---|---|---|
-| Data | `src/data/` | Static definitions: elements, damage matrix, towers, items, perks, boss spoils, modifiers, achievements, music, icons |
-| Simulation | `src/sim/` | Headless, deterministic game state and rules. No DOM, no three.js. Runs in Node (balance bot), browsers and the Worker (run verification) |
+| Data | `src/data/` | The rules' definitions: elements, damage matrix, towers, items, perks, boss spoils, modifiers, achievements, icons. Server and tools only |
+| Simulation | `src/sim/` | Headless, deterministic game state and rules. No DOM, no three.js. Runs in Node only: the play server, the balance bot and replays |
+| Catalog | `src/catalog/` | What the client shows: names, colours, costs, shown stats and description text, generated from `src/data/` (`npm run make:catalog`), plus the music list and pixel icon cells |
+| Shared | `src/shared/` | Code both sides use and that holds no rules: the map layout, deterministic math, the event emitter, the seeded PRNG, modifier text |
+| Stream | `src/net/` | `schema.js` (message layouts), `game-view.js` (the browser's copy of a run), `play.js` (the socket client) |
+| Play server | `server/play/` | Runs each run in a thread, encodes its stream, keeps command logs. See [online.md](online.md) |
 | World | `src/world/` | three.js scene, camera, post-processing, procedural models, effects |
-| Meta | `src/meta/` | Player profile in `localStorage` and achievement bookkeeping. Pure functions plus thin storage wrappers |
+| Meta | `src/meta/` | Profile shape and validation, achievement unlocks (client and server); `run-record.js` folds a finished run into a profile (server) |
 | UI | `src/ui/` | DOM HUD (`hud.js`), end-of-run summary (`end-screen.js`), in-run scoreboard on Tab (`scoreboard.js`, reads `stats.groups` and per-tower `dmgBySize`), Hall of Records (`hall.js`), account panel (`account.js`), leaderboards (`boards.js`), shared helpers (`util.js`) |
-| Online | `src/online/` | Browser client of the game server: account state, run tickets, upload outbox (`online.js`), fetch helpers (`api.js`) |
-| Server | `worker/`, `server/` | Accounts, run verification by replay, profiles, leaderboards (`worker/`, a Worker-style module) run by a Node server in Docker that also serves the static files (`server/`). See [online.md](online.md) |
+| Online | `src/online/` | Browser client of the account API: account state and the server profile (`online.js`), fetch helpers (`api.js`) |
+| Server | `worker/`, `server/` | Accounts, profiles, leaderboards, run recording (`worker/`, a Worker-style module) run by a Node server in Docker that also serves the static files and the play socket (`server/`). See [online.md](online.md) |
 | Audio | `src/audio/audio.js` | Synthesized sound effects and the licensed music playlist |
-| Entry | `src/main.js` | Menu, settings, input routing, fixed-tick game loop, online run lifecycle |
+| Entry | `src/main.js` | Menu, settings, input routing, the run lifecycle over the play socket, the frame loop |
 
-The simulation emits events (`Game extends Emitter`). The world and the HUD
-subscribe to them and read game state each frame; they never mutate rules
-directly. Every player action goes through `game.command(op, args)` (see
+The simulation emits events (`Game extends Emitter`). On the server the encoder
+turns them and the state into the stream; in the browser `GameView` rebuilds the
+same field and event names, and the world and the HUD subscribe to it and read it
+each frame. Every player action goes through `game.command(op, args)` (see
 [Ticks, commands and replays](#ticks-commands-and-replays)), so it is logged and
-can be replayed.
+can be replayed; in the browser `command` sends it to the server and returns
+nothing, and its effect arrives with the following slices.
+
+## Client and server
+
+The browser bundle holds no rules: no file from `src/sim/` or `src/data/`, no
+effect definitions, drop or wave tables, seeds or random state. `vite.config.js`
+has a build guard (`rule-guard`) that fails the production bundle when a view
+module imports `src/sim/`, `src/data/` or `server/`, when strings found only in
+rule code appear in it, or when it holds a source map.
+
+- Display data comes from `src/catalog/`: per tower the scalar stats, cost,
+  research level, ready description lines (`modLines`, `abilLines`), actives, the
+  reveal radius and the ring drawn around a selected tower; per item its lines;
+  spoil, perk, special and achievement texts. `CATALOG_ID`, a hash of the
+  generated file, is checked by the socket upgrade, so a page from an older
+  deploy is told to reload.
+- The state stream (`src/net/schema.js`): `init` carries the whole visible state;
+  every 100 ms a `slice` carries the tick reached, changed top-level fields,
+  changed tower cards (rule answers included: `upErr`, `trainCost`, `itemActs`,
+  ability lines with their current numbers), a creep block (distance and speed
+  when the view's estimate drifts, health, shield and status when they change)
+  and the events of those ticks with uids in place of objects. Cosmetic floods
+  (damage numbers, attacks, misses) have a budget per slice; nothing the HUD
+  counts depends on them. `server/play/encode.js` builds every message from these
+  lists, never by serialising objects.
+- `GameView` (`src/net/game-view.js`) plays the stream 150 ms behind the newest
+  slice, longer (up to 600 ms) when slices arrive unevenly, so a late slice does not
+  stop the creeps: it dispatches each event at its tick, moves creeps along their
+  routes between updates, aims towers and flies their shots locally (the `impact`
+  event is the view's own) and answers the `Game` methods the HUD calls
+  (`wavePreview`, `upgradeCheck`, `effectiveArmor`, a local `buildCheck` for the
+  placement preview) from stream fields.
+- A field the HUD or the world starts reading has to be added to `schema.js`
+  (and to the encoder's builders); `npm run test:stream` compares every listed
+  field of the view with the real `Game` over whole bot runs.
+- `window.__youtd.game` is the `GameView`. On the dev server, `/?local=1` runs the
+  game in the page through the same encoder and view (`src/dev/local-play.js`,
+  loaded behind `import.meta.env.DEV`); `window.__youtd.sim` is then the `Game`,
+  which the benches script.
 
 ## Simulation (`src/sim/`)
 
@@ -32,28 +77,30 @@ can be replayed.
   debuffs, and one effect executor (`applyEffect`) used by towers and items alike.
 - `waves.js`: wave generation (size, race, armor, champions, specials) and the
   creep health curve.
-- `map-layout.js`: grid (28x20 tiles of 2 world units; the ground path is a four-lane serpentine with three U-turns; creeps leak 103 tiles in, at the start of `LEAK_ZONE`), the crystal position (`NEXUS`),, ground and air routes,
+- `../shared/map-layout.js`: grid (28x20 tiles of 2 world units; the ground path is a four-lane serpentine with three U-turns; creeps leak 103 tiles in, at the start of `LEAK_ZONE`), the crystal position (`NEXUS`),, ground and air routes,
   buildable tiles. Shared by the simulation and the world.
-- `rng.js`: seeded PRNG (its position is part of the state hash) and the event emitter.
-- `dmath.js`: deterministic `sq`, `dist`, `dpow`, `dexp`, `dlog`, `datan2` built
+- `rng.js`: the seeded PRNG (from `src/shared/visual-rng.js`; its position is part
+  of the state hash, and `mix(v)` folds in the server's entropy), `waveRng` (the
+  separate wave stream) and the event emitter.
+- `dmath.js` (re-exports `src/shared/dmath.js`): deterministic `sq`, `dist`, `dpow`, `dexp`, `dlog`, `datan2` built
   from IEEE-exact operations. `Math.pow`, `Math.hypot`, `Math.atan2`, `Math.exp`,
   `Math.log` and `**` may differ between engines in the last bit, which would make
   a replay drift. `npm run check:sim` fails on them (and on `Math.random`, clocks
-  and browser APIs) anywhere in `src/sim/` and `src/data/`.
-- `replay.js`: `checkLog`, `cleanCfg` and `replayLog(log, { build })`, which
-  replays a run log and compares it with the client's checkpoints.
+  and browser APIs) anywhere in `src/sim/`, `src/data/` and `src/shared/`.
+- `replay.js`: `checkLog`, `cleanCfg` and `replayLog(log, { build, entropyFor })`,
+  which replays a run log and compares it with its checkpoints.
 - `sim-build.js`: generated by `tools/sim-build.mjs` (runs before `dev` and
-  `build`): a hash of every file in `src/sim/` and `src/data/`. A log records it;
-  the server only verifies logs from the build it runs.
+  `build`): a hash of every file in `src/sim/`, `src/data/` and `src/shared/`. A
+  log records it; a run held across a change of it cannot be resumed.
 
 ### Ticks, commands and replays
 
 The simulation advances in fixed ticks of `TICK` = 1/60 s (`game.step()`). The
-main loop runs as many ticks per frame as the elapsed time times the game speed
-allows (at most 12), so the speed changes how many ticks run, never their
-length. The renderer interpolates creeps and projectiles between the last two
-ticks (`px`/`pz`, `world.tickAlpha`), so motion stays smooth at any refresh rate.
-A finished run stops ticking.
+play server steps each run `6 x speed` ticks every 100 ms, so the speed changes
+how many ticks run, never their length. A finished run stops ticking. Server runs
+also take `waveSeed` (waves from their own stream) and `entropy` (folded into the
+random stream every `ENTROPY_EVERY` = 6 ticks); without them a run depends on its
+seed alone, as the balance bot and old logs expect.
 
 Player actions are commands: `game.command(op, args, slot)` checks the shape
 (`validCommand`: known op, exact argument keys and types), appends
@@ -67,7 +114,7 @@ that no longer exists, is a no-op on every machine. With `game.inputDelay > 0`
 
 Every 600 ticks `game.stateHash()` (FNV-1a over the RNG position, ids, economy,
 towers, creeps) is stored in `game.hashes`. `game.exportLog(SIM_BUILD)` returns
-`{ v, build, seed, cfg, cmds, hashes, end: { tick, hash, phase } }`; a replay
+`{ v, build, seed, waveSeed?, entropy?, cfg, cmds, hashes, end: { tick, hash, phase } }`; a replay
 from the same seed, settings and commands must reach every checkpoint. The same
 log replays to the same hash in Node, Chrome, Firefox and WebKit. A 65-wave run
 is about 200k ticks and replays in about 1 s in Node.
@@ -137,31 +184,31 @@ factor of `0.35 + 0.13 * level` (plus `0.05` per level above 20, up to the cap o
 - `youtd/mods.js`: maps YouTD `MOD_*` ids to stat channels.
 - `youtd/tower-ports.js`: hand-ported tower behaviors.
 - `tower-perks.js`, `boss-spoils.js`, `tower-skills.js` (effect descriptions),
-  `music-tracks.js`, `pixel-icon-map.js` (curated Pixel Art Atlas sprite per
-  tower family, item and interface icon; `npm run import:pixel-icons` builds
-  `public/icons/pixel/atlas.png`, the generated cell table `pixel-icons.js` and
-  the interface icon classes in `src/pixel-icons.css`), `pixel-cells.js` (the CSS
-  that places a tower's or item's cell).
+  `pixel-icon-map.js` (curated Pixel Art Atlas sprite per tower family, item and
+  interface icon; `npm run import:pixel-icons` builds `public/icons/pixel/atlas.png`,
+  the generated cell table `src/catalog/pixel-icons.js` and the interface icon
+  classes in `src/pixel-icons.css`), `pixel-cells.js` (the CSS that places a
+  tower's or item's cell). The music list is `src/catalog/music-tracks.js`.
 - `achievements.js`: the achievement catalog (each with `test`, `counter` or
   `collect` over a run summary) and the `UNLOCKS` catalog of titles, modifiers
   and crests with the achievement that grants each.
 
 ## Meta (`src/meta/`)
 
-- `profile.js`: the profile under `localStorage` key `youtd-reforged-profile`
-  (versioned, `PROFILE_VERSION`). `sanitize()` rebuilds every loaded or imported
-  profile from the default shape, keeping only typed values and catalog ids, so
-  bad data cannot pollute prototypes or reach the DOM. `applyRun(profile, sum,
-  runState)` folds a run into a profile in place; `recordRun(sum, runState)` does
-  that to the stored profile and saves it. A game is recorded once per
-  `runState`; a later call for the same game adds only the difference. God mode
-  runs are never recorded. The server folds verified runs with the same
-  `applyRun`, so online and local profiles follow the same rules. History entries
-  may carry `unverified: true` (online runs the server did not verify). The old
-  `youtd-reforged-best` key is merged once and left in place. Imports are capped
-  at 256 KB and replace the profile after a confirm.
-- `achievements.js`: `evaluateRun()` (pure), `progressOf()`, `unlockedSet()`.
-  Abandoned runs earn nothing before 10 cleared waves.
+- `profile.js`: the profile shape (versioned, `PROFILE_VERSION`), from the
+  catalog. `sanitize()` rebuilds every loaded or imported profile from the
+  default shape, keeping only typed values and catalog ids, so bad data cannot
+  pollute prototypes or reach the DOM. The browser keeps a copy of the server's
+  profile and, on the Hall's "This browser" tab, the profile older versions
+  recorded locally (`localStorage` key `youtd-reforged-profile`; import and export
+  capped at 256 KB). History entries may carry `unverified: true`.
+- `achievements.js`: `progressOf()`, `unlockedSet()`, `rewardsOf()` (client and
+  server). Abandoned runs earn nothing before 10 cleared waves.
+- `run-record.js` (server and tools): `applyRun(profile, sum, runState)` folds a
+  run into a profile in place and `evaluateRun()` judges achievements with the
+  tests in `src/data/achievements.js`. A game is recorded once per `runState`; a
+  later call for the same game adds only the difference. God mode runs are never
+  recorded.
 
 ## World (`src/world/`)
 
@@ -332,14 +379,25 @@ the player's "Interface size" setting.
   logs, checks tower ownership, and checks that edited, injected and malformed
   logs are rejected.
 - `tools/check-sim.mjs` (`npm run check:sim`): fails on non-deterministic code in
-  `src/sim/` and `src/data/` and on a stale `src/sim/sim-build.js`.
+  `src/sim/`, `src/data/` and `src/shared/`, on a stale `src/sim/sim-build.js` and
+  on a stale `src/catalog/generated.js`.
+- `tools/make-catalog.mjs` (`npm run make:catalog`, run before `dev` and `build`):
+  writes `src/catalog/generated.js` from `src/data/`.
+- `tools/bot.js`: the greedy bot the balance bot and the stream test play with.
+- `tools/test-stream.mjs` (`npm run test:stream`): bot runs through the encoder,
+  JSON and a `GameView`; the view must match the game at every slice, no message
+  may hold the seed or random state, and traffic and encoding cost are printed.
+- `tools/test-play.mjs` (`npm run test:play`): the play server end to end over
+  real sockets (see [online.md](online.md)).
+- `tools/play-load.mjs` (`npm run load:play`): fills the play server with bots at
+  3x and prints thread CPU, slice time, memory, traffic and API latency.
 - `tools/carry-bench.js`: ranks every top-tier tower as a single carry with a
   fixed support setup (4 control towers, a buff aura, oils, perks) against a
   boss, a mass wave and an air wave. The score is the largest creep health
   multiple the setup kills without a leak. Use it to compare spell and attack
   carries; the balance bot never trains and rarely builds a real carry.
 - `tools/perf-bench.mjs` (`npm run bench`): drives local Google Chrome over the
-  DevTools protocol against the dev server, fills the field with towers and a
-  crowd, and prints per-frame simulation, render and HUD time, draw calls and
+  DevTools protocol against the dev server (`/?local=1`, the in-page game), fills
+  the field with towers and a crowd, and prints per-frame simulation, render and HUD time, draw calls and
   triangles per quality preset.
 - `tools/import-youtd2.mjs`: regenerates `src/data/youtd/generated.js`.

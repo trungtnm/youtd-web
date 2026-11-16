@@ -9,11 +9,12 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY . .
 RUN npm run build && npm run check:sim
 
-# The server needs no npm packages: worker/, server/ and src/ use only Node built-ins.
+# The server's only npm package is ws (the play socket); everything else is Node built-ins.
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8787 DATA_DIR=/data
 WORKDIR /app
-COPY --from=build /app/package.json /app/wrangler.jsonc ./
+COPY --from=build /app/package.json /app/package-lock.json /app/wrangler.jsonc ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/src ./src
 COPY --from=build /app/worker ./worker

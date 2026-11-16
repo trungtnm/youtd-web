@@ -5,7 +5,7 @@
 import { RARITIES } from '../data/constants.js';
 import { UNIT } from '../data/youtd/ports/helpers.js';
 import { ECON } from '../data/constants.js';
-import { sampleRoute } from './map-layout.js';
+import { sampleRoute } from '../shared/map-layout.js';
 import { sq, dpow } from './dmath.js';
 
 // ------------------------------------------------------------------ tower buffs

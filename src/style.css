@@ -558,7 +558,11 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 /* ---------------------------------------------------------------- perks */
 .perk-offer { margin-top: calc(var(--s) * 8px); padding: calc(var(--s) * 8px); border-radius: calc(var(--s) * 3px); border: 1px solid var(--iron); box-shadow: inset 0 0 0 1px rgba(242, 199, 102, 0.6); background: linear-gradient(180deg, rgba(255, 200, 90, 0.14), rgba(0,0,0,0.25)); position: relative; }
 /* The glow fades on its own layer: animating box-shadow directly repainted the whole console every frame. */
-.perk-offer::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 calc(var(--s) * 28px) rgba(255, 200, 90, 0.85); opacity: 0; pointer-events: none; will-change: opacity; animation: glowfade 1.6s infinite; }
+.perk-offer::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 calc(var(--s) * 28px) rgba(255, 200, 90, 0.85); opacity: 0; pointer-events: none; will-change: opacity; animation: glowfade 1.6s infinite; animation-delay: var(--glow-at, 0s); }
+/* The panel is rebuilt as numbers change; --glow-at (set from the clock) keeps the glow's
+   phase, so a rebuild does not restart it. A chosen perk or reward waits for the server. */
+.perk:disabled, .spoil:disabled { opacity: 0.55; cursor: default; }
+.perk.chosen, .spoil.chosen { opacity: 1; box-shadow: inset 0 0 0 1px var(--gold); }
 @keyframes glowfade { 50% { opacity: 1; } }
 .po-title { font-family: var(--serif); font-weight: 700; color: var(--gold); font-size: calc(var(--s) * 13px); margin-bottom: calc(var(--s) * 6px); text-shadow: 0 1px 0 #000; }
 .po-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--s) * 6px); }
@@ -727,3 +731,12 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 #end-meta .end-verify.warn { color: #ffb27a; }
 #end-meta .end-verify.bad { color: #ff8a78; }
 .board-tag { color: var(--muted); font-size: calc(var(--s) * 10.5px); font-family: var(--sans, inherit); }
+
+/* The play server connection: why a run cannot start, and the overlay while a run waits to reconnect. */
+.play-status { margin: calc(var(--s) * 6px) 0 0; max-width: calc(var(--s) * 420px); text-align: center; color: #ffb48a; font-size: calc(var(--s) * 13px); }
+#reconnect { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--s) * 8px);
+  background: rgba(6, 6, 12, 0.55); color: #fff0c8; font-family: var(--serif); letter-spacing: 0.08em; z-index: 40; pointer-events: all; }
+#reconnect b { font-size: calc(var(--s) * 30px); }
+#reconnect small { font-family: var(--sans); letter-spacing: 0; color: var(--muted); font-size: calc(var(--s) * 13px); }
+#reconnect.hidden { display: none; }
+.speed button.pending { outline: calc(var(--s) * 1px) dashed rgba(255, 210, 120, 0.6); }

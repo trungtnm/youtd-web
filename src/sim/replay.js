@@ -35,6 +35,8 @@ export function checkLog(log) {
   if (log.v !== LOG_VERSION) return 'unsupported log version';
   if (typeof log.build !== 'string' || log.build.length > 64) return 'bad build';
   if (!Number.isInteger(log.seed) || log.seed < 0 || log.seed > 0xffffffff) return 'bad seed';
+  if (log.waveSeed !== undefined && (!Number.isInteger(log.waveSeed) || log.waveSeed < 0 || log.waveSeed > 0xffffffff)) return 'bad wave seed';
+  if (log.entropy !== undefined && (typeof log.entropy !== 'string' || !/^[0-9a-f]{64}$/.test(log.entropy))) return 'bad entropy';
   const cfg = cleanCfg(log.cfg);
   if (!cfg) return 'bad settings';
   if (!Array.isArray(log.cmds) || log.cmds.length > MAX_COMMANDS) return 'bad command list';
@@ -52,16 +54,19 @@ export function checkLog(log) {
   return null;
 }
 
-// Replays a log. Returns { ok, error, tick, work, game } where `game` is the replayed
+// Replays a log. A server run's log names its entropy secret; `entropyFor(secret)`
+// returns the { secret, at(index) } source the server used (server/play/entropy.js).
+// Returns { ok, error, tick, work, game } where `game` is the replayed
 // run (use game.summary()) and `work` counts entity updates (each tick: 1 plus its
 // creeps, towers and projectiles), which tracks CPU far better than ticks alone: an
 // idle tick costs almost nothing. `error` names the first disagreement with the client.
-export function replayLog(log, { build = null, maxTicks = MAX_TICKS } = {}) {
+export function replayLog(log, { build = null, maxTicks = MAX_TICKS, entropyFor = null } = {}) {
   const bad = checkLog(log);
   if (bad) return { ok: false, error: bad, tick: 0, work: 0, game: null };
   if (build && log.build !== build) return { ok: false, error: 'different simulation build', tick: 0, work: 0, game: null };
+  if (log.entropy && !entropyFor) return { ok: false, error: 'needs the entropy source', tick: 0, work: 0, game: null };
   const cfg = cleanCfg(log.cfg);
-  const game = new Game({ ...cfg, seed: log.seed, god: false });
+  const game = new Game({ ...cfg, seed: log.seed, god: false, waveSeed: log.waveSeed ?? null, entropy: log.entropy ? entropyFor(log.entropy) : null });
   let work = 0;
   const fail = (error) => ({ ok: false, error, tick: game.tick, work, game });
   const expected = new Map(log.hashes.map(([t, h]) => [t, h]));

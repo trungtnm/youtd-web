@@ -1,13 +1,14 @@
 // Fails when simulation code uses something that can make a replay differ between
 // machines: wall-clock time, unseeded randomness, engine-dependent math, or the DOM.
-// Deterministic replacements live in src/sim/dmath.js. Also checks the build id.
+// Deterministic replacements live in src/shared/dmath.js. Also checks the build id
+// and that the client catalog matches the data.
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = new URL('..', import.meta.url).pathname;
-const ALLOW = new Set(['src/sim/dmath.js']);
+const ALLOW = new Set(['src/shared/dmath.js']);
 const RULES = [
   [/\bMath\.random\b/, 'Math.random (use game.rng)'],
   [/\b(Date\.now|new Date|performance\.now)\b/, 'wall-clock time'],
@@ -25,7 +26,7 @@ function files(dir) {
 }
 
 let bad = 0;
-for (const f of ['src/sim', 'src/data'].flatMap((d) => files(join(ROOT, d)))) {
+for (const f of ['src/sim', 'src/data', 'src/shared'].flatMap((d) => files(join(ROOT, d)))) {
   const rel = relative(ROOT, f);
   if (ALLOW.has(rel)) continue;
   readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
@@ -34,5 +35,6 @@ for (const f of ['src/sim', 'src/data'].flatMap((d) => files(join(ROOT, d)))) {
   });
 }
 try { execFileSync('node', [join(ROOT, 'tools/sim-build.mjs'), '--check'], { stdio: 'inherit' }); } catch { bad++; }
+try { execFileSync('node', [join(ROOT, 'tools/make-catalog.mjs'), '--check'], { stdio: 'inherit' }); } catch { bad++; }
 if (bad) { console.error(`${bad} problem(s)`); process.exit(1); }
 console.log('simulation code is deterministic');

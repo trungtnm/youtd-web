@@ -4,9 +4,7 @@
 // from verified runs) and keeps this browser's own profile on a second tab.
 // Profile data is rendered only through catalog lookups and esc.
 
-import { DIFFICULTIES, MODES, LENGTHS, MODIFIERS } from '../data/constants.js';
-import { TOWERS } from '../data/towers.js';
-import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID, ACHIEVEMENT_CATEGORIES, UNLOCKS } from '../data/achievements.js';
+import { DIFFICULTIES, MODES, LENGTHS, MODIFIERS, TOWERS, ACHIEVEMENTS, ACHIEVEMENT_BY_ID, ACHIEVEMENT_CATEGORIES, UNLOCKS } from '../catalog/index.js';
 import { progressOf, unlockedSet } from '../meta/achievements.js';
 import { loadProfile, saveProfile, emptyProfile, exportProfile, importProfileFile, recordKey } from '../meta/profile.js';
 import { fmt } from '../world/world.js';

@@ -1,7 +1,7 @@
 // In-run scoreboard (Tab): how each tower performs, and which creeps get through.
 // Reads Game state only; every name comes from a catalog looked up by id.
 
-import { ELEMENTS, RARITIES, ARMOR_TYPES, RACES, SIZES, DAMAGE_MATRIX } from '../data/constants.js';
+import { ELEMENTS, RARITIES, ARMOR_TYPES, RACES, SIZES, DAMAGE_MATRIX } from '../catalog/index.js';
 import { fmt } from '../world/world.js';
 import { esc, elementIcon } from './util.js';
 

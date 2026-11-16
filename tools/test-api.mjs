@@ -17,11 +17,14 @@ import { createHash, createHmac } from 'node:crypto';
 import { Game } from '../src/sim/game.js';
 import { SIM_BUILD } from '../src/sim/sim-build.js';
 import { TOWER_LIST } from '../src/data/towers.js';
-import { isBuildable, COLS, ROWS } from '../src/sim/map-layout.js';
+import { isBuildable, COLS, ROWS } from '../src/shared/map-layout.js';
 import { sendMail } from '../worker/mail.js';
 import { runCost, workCost, budgetMode } from '../worker/budget.js';
 import { replayLog } from '../src/sim/replay.js';
 import { towerLayout } from '../worker/verify.js';
+import { signBlob, subkey, randomId } from '../worker/crypto.js';
+import { weekOf, weeklyCfg, weeklySeed, weeklyKey } from '../worker/leaderboard.js';
+import { recordKey } from '../src/meta/profile.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WRANGLER = join(ROOT, 'node_modules/wrangler/bin/wrangler.js');
@@ -147,7 +150,7 @@ const stop = (child) => new Promise((resolve) => {
   setTimeout(() => { if (child.exitCode === null) child.kill('SIGKILL'); }, 8000);
 });
 
-function client(base) {
+function client(base, persist) {
   const origin = new URL(base).origin;
   const jar = () => ({});
   async function api(j, method, path, { body, headers = {}, csrf = true, raw, redirect = 'follow' } = {}) {
@@ -170,7 +173,7 @@ function client(base) {
     const data = type.includes('json') ? await res.json() : await res.text();
     return { status: res.status, data, headers: res.headers };
   }
-  return { api, jar, origin, base };
+  return { api, jar, origin, base, persist };
 }
 
 async function waitRun(c, j, runId, want, ms = 90_000) {
@@ -197,7 +200,28 @@ async function newGuest(c) {
   return { j, user: r.data.user };
 }
 
-const start = (c, j, body = { cfg: CFG }) => c.api(j, 'POST', '/api/runs/start', { body });
+// Run tickets as the builds that played in the browser got them from /api/runs/start
+// (it answers 410 now); their uploads are still verified until the tickets expire.
+async function start(c, j, body = { cfg: CFG }) {
+  const me = (await c.api(j, 'GET', '/api/me')).data.user;
+  const now = Date.now();
+  const weekly = body.weekly === true;
+  let cfg, seed, boardKey;
+  if (weekly) {
+    const week = weekOf(now);
+    cfg = weeklyCfg(week);
+    seed = await weeklySeed({ TICKET_SECRET: SECRET }, week);
+    boardKey = weeklyKey(week);
+  } else {
+    cfg = { ...body.cfg, modifiers: [...(body.cfg.modifiers || [])].sort() };
+    seed = Math.floor(Math.random() * 0xffffffff);
+    boardKey = recordKey(cfg);
+  }
+  const rid = randomId();
+  sqlAt(c.persist, `INSERT INTO runs (id, user_id, status, cfg, seed, build, board_key, weekly, iat) VALUES ('${rid}', '${me.id}', 'started', '${JSON.stringify(cfg)}', ${seed}, '${SIM_BUILD}', '${boardKey}', ${weekly ? 1 : 0}, ${now})`);
+  const ticket = await signBlob(await subkey(SECRET, 'ticket'), { rid, uid: me.id, seed, cfg, build: SIM_BUILD, weekly, iat: now, exp: now + 7 * 24 * 3600_000 });
+  return { status: 200, data: { runId: rid, ticket, seed, build: SIM_BUILD, cfg } };
+}
 
 // ---------------------------------------------------------------- mock Google token endpoint
 
@@ -239,7 +263,7 @@ try {
     vars: { TICKET_SECRET: SECRET, DEV_MAIL_ECHO: 1, CONTACT_EMAIL: 'help@example.com', GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_CLIENT_SECRET: 'test-google-secret', BOARD_CACHE_SECONDS: 0, GOOGLE_TOKEN_URL: `http://127.0.0.1:${google.port}/token` },
   });
   children.push(main);
-  const C = client('http://localhost:8787');
+  const C = client('http://localhost:8787', join(tmp, 'main'));
   await waitReady(C.base, main);
   console.log(`${SERVER} server ready on ${C.base} (pid ${main.pid}), build ${SIM_BUILD}`);
 
@@ -284,15 +308,10 @@ try {
   });
 
   // ---------------------------------------------------------------- start validation
-  await test('start rejects god mode, bad cfg and locked modifiers', async () => {
-    const god = await start(C, A.j, { cfg: { ...CFG, god: true } });
-    assert.equal(god.status, 400);
-    assert.equal((await start(C, A.j, { cfg: { ...CFG, difficulty: 'nightmare' } })).status, 400);
-    assert.equal((await start(C, A.j, { cfg: { ...CFG, modifiers: ['bogus'] } })).status, 400);
-    assert.equal((await start(C, A.j, {})).status, 400);
-    const locked = await start(C, A.j, { cfg: { ...CFG, modifiers: ['glass'] } });
-    assert.equal(locked.status, 403);
-    assert.equal(locked.data.error, 'modifier_locked');
+  await test('a page from before the play server is told to reload instead of getting a ticket', async () => {
+    const r = await C.api(A.j, 'POST', '/api/runs/start', { body: { cfg: CFG } });
+    assert.equal(r.status, 410);
+    assert.equal(r.data.error, 'reload');
   });
 
   // ---------------------------------------------------------------- the happy path
@@ -773,7 +792,7 @@ try {
     vars: { TICKET_SECRET: SECRET, DEV_MAIL_ECHO: 1, APP_ORIGIN: 'http://localhost:8788', CPU_BUDGET_MS: budget, EMAIL_DAILY_CAP: 10, USER_SHARE: 1, IP_SHARE: 1 },
   });
   children.push(second);
-  const B = client('http://localhost:8788');
+  const B = client('http://localhost:8788', join(tmp, 'budget'));
   await waitReady(B.base, second);
   console.log(`${SERVER} server ready on ${B.base} (pid ${second.pid}), budget ${budget.toFixed(1)} ms`);
 
@@ -836,7 +855,7 @@ try {
     vars: { TICKET_SECRET: SECRET, APP_ORIGIN: 'http://localhost:8789', CPU_BUDGET_MS: cost * 10, USER_SHARE: 0.25, IP_SHARE: 1, BOARD_CACHE_SECONDS: 0 },
   });
   children.push(third);
-  const S3 = client('http://localhost:8789');
+  const S3 = client('http://localhost:8789', join(tmp, 'share'));
   await waitReady(S3.base, third);
   console.log(`${SERVER} server ready on ${S3.base} (pid ${third.pid}), budget ${(cost * 10).toFixed(0)} ms, user share 25%`);
 

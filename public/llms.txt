@@ -11,7 +11,7 @@ The game is about training a few champion towers with levels, perks and items, n
 - Element research with knowledge tomes, tower training up to level 30, a perk every 5 levels, boss spoils, a challenge wave every 8th wave, and optional challenge modifiers for a higher score.
 - Five map themes around one layout: Sky Island, Elemental Realms, Frozen Night, Dusk Battlefield and Twilight Isle.
 - A 3D model for every tower family (235) and every creep race and size (25), made for this game.
-- Online accounts (guest, Google or an emailed link), leaderboards of server-verified runs and a weekly challenge. Runs are verified by replaying them on a deterministic simulation. The game also plays offline.
+- Online accounts (guest, Google or an emailed link), leaderboards and a weekly challenge. Every run is played on the game server and streamed to the browser, so results come from the server's own simulation. Playing needs a connection to the server.
 
 ## How to play
 

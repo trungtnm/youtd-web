@@ -216,17 +216,10 @@ export function describeSkill(p, now) {
   return `${p.name} (${when}${cond}): ${describeEffect(p.effect, now)}`;
 }
 
-import { modLabel, isFlatMod } from './youtd/mods.js';
+import { describeStatMod, pctText, STAT_NAMES } from '../shared/mod-text.js';
 
-export const STAT_NAMES = { attackSpeed: 'attack speed', damage: 'damage', crit: 'crit chance', xp: 'experience', bounty: 'bounty', spell: 'spell damage', spellCrit: 'spell crit', multishot: 'targets' };
-const statName = (k) => STAT_NAMES[k] || modLabel(k);
-const pctText = (v) => `${+(v * 100).toFixed(Math.abs(v) < 0.01 ? 2 : Math.abs(v) < 0.1 ? 1 : 0)}%`;
-// Flat channels (multicrit, extra targets, mana...) print as numbers, the rest as percentages.
-const sign = (v) => (v >= 0 ? '+' : '-');
-const fmtMod = (k, v) => k === 'critMult' ? `${sign(v)}x${+Math.abs(v).toFixed(Math.abs(v) < 0.1 ? 3 : 2)} crit damage`
-  : k === 'multishot' || isFlatMod(k) ? `${sign(v)}${+Math.abs(v).toFixed(2)} ${statName(k)}`
-  : `${v >= 0 ? '+' : ''}${pctText(v)} ${statName(k)}`;
-export const describeStatMod = fmtMod;
+export { describeStatMod, STAT_NAMES };
+const fmtMod = describeStatMod;
 const ordinal = (n) => { const m = n % 100; return `${n}${m >= 11 && m <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`; };
 
 const SCALE_NAMES = { mana: 'mana', gold: '√gold', livesLost: 'portal % lost', towers: 'tower', towersInRange: 'tower in range', goldLinear: 'gold owned', towerCost: 'gold invested in the tower', maxMana: 'max mana', elementTowers: 'same-element tower', wave: 'wave', creepsInRange: 'creep in range', targetMissingHp: '100% missing health', kills: 'kill' };

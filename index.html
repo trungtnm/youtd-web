@@ -48,7 +48,7 @@
         "name": "YouTD Reforged",
         "url": "https://youtd.0xtrungtran.com/",
         "image": "https://youtd.0xtrungtran.com/og-image.jpg?v=4",
-        "description": "A free browser tower defense game in 3D, remaking YouTD (the Warcraft III custom map). Research seven elements with knowledge tomes, draft from 235 towers (690 with their upgrade tiers), and train a few champion towers with levels, perks and items through 80 waves, 120 waves or endless. Five difficulties, Build or Random mode, challenge waves, online leaderboards of server-verified runs and a weekly challenge. Plays offline too.",
+        "description": "A free browser tower defense game in 3D, remaking YouTD (the Warcraft III custom map). Research seven elements with knowledge tomes, draft from 235 towers (690 with their upgrade tiers), and train a few champion towers with levels, perks and items through 80 waves, 120 waves or endless. Five difficulties, Build or Random mode, challenge waves, online leaderboards and a weekly challenge. Every run is played on the game server and streamed to the browser.",
         "genre": ["Tower defense", "Strategy"],
         "playMode": "SinglePlayer",
         "gamePlatform": "Web browser",
@@ -137,6 +137,7 @@
       <div id="alert" class="hidden"></div>
     </div>
     <div id="banner"></div>
+    <div id="reconnect" class="hidden" role="status"><b>Reconnecting…</b><small>Your run is held on the server and resumes when the connection returns.</small></div>
     <div id="toasts"></div>
     <div id="hint"></div>
     <div id="scoreboard" class="hidden"></div>
@@ -155,7 +156,9 @@
       </div>
       <div id="menu-intro">
         <div class="menu-actions">
+          <button id="btn-continue" class="btn gold big hidden">Continue run</button>
           <button id="btn-setup" class="btn gold big">Start Game</button>
+          <p id="play-status" class="play-status hidden" role="status"></p>
           <div class="row center"><button class="btn open-hall">Hall of Records</button><button class="btn open-boards">Leaderboards</button></div>
         </div>
         <div class="menu-tabs" role="tablist">

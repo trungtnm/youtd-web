@@ -2,7 +2,7 @@
 // (it also sets the simulation's flight speed) and stored on each tower definition as
 // `def.shot`. Kind definitions (head geometry, flight, impact) live in fx-shots.js.
 
-import { FAMILIES, TOWERS } from '../data/towers.js';
+import { FAMILIES, TOWERS } from '../catalog/index.js';
 
 // Shot kind for a tower definition; null for towers that fire no projectile (lightning).
 export function shotKindOf(def) {

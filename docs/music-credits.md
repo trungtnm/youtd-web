@@ -10,7 +10,7 @@ Processing: leading and trailing silence trimmed, loudness normalised by mood (c
 2.5 s fade-out, re-encoded to 128 kbps MP3 without metadata. The game cross-fades
 between tracks of the current mood (`src/audio/audio.js`).
 
-The track manifest is `src/data/music-tracks.js`; the in-game Credits list the titles.
+The track manifest is `src/catalog/music-tracks.js`; the in-game Credits list the titles.
 
 Every prompt ended with: "Instrumental only, no vocals, no lyrics. Steady tempo and key
 from start to end, no fade-in, no fade-out, no long silence; end on a phrase that leads

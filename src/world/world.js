@@ -13,9 +13,8 @@ import { buildEnvironment, disposeEnvironment, updateEnvironment, MAPS, DEFAULT_
 import { buildTowerModel, buildCrest, buildCreepModel, preloadCreepModels, creepAttackStyle, RACE_COLORS } from './models.js';
 import { FX } from './fx.js';
 import { AURA_GOLD } from './fx-status.js';
-import { TOWER_MAX_LEVEL, ELEMENTS, RARITIES } from '../data/constants.js';
-import { ITEMS } from '../data/items.js';
-import { worldToTile, tileToWorld, isBuildable, sampleRoute, NEXUS, MAP_W, MAP_D } from '../sim/map-layout.js';
+import { TOWER_MAX_LEVEL, ELEMENTS, RARITIES, ITEMS, TOWERS } from '../catalog/index.js';
+import { worldToTile, tileToWorld, isBuildable, sampleRoute, NEXUS, MAP_W, MAP_D } from '../shared/map-layout.js';
 
 // Leaked creeps attacking the crystal: seconds per strike, strikes before the crystal
 // fires, and how many may be on show at once (extras vanish as before).
@@ -24,7 +23,7 @@ const RAID_STRIKE = 0.45;
 const RAID_SHOT = { magic: 0.6, gun: 0.3 };
 const RAID_STRIKES = { normal: 3, big: 5 };
 const MAX_RAIDERS = 40;
-import { mulberry32 } from '../sim/rng.js';
+import { mulberry32 } from '../shared/visual-rng.js';
 import { CreepOverlays } from './creep-overlays.js';
 import { CreepCrowd } from './creep-crowd.js';
 import { TowerBatcher } from './tower-batcher.js';
@@ -496,12 +495,17 @@ export class World {
 
   // ---------------------------------------------------------------- game binding
 
+  // Follows a game (or a GameView): the views of its towers and creeps are built from
+  // its state each frame, so binding to a run in progress shows it as it is. Returns
+  // a function that stops listening.
   bind(game, audio) {
     this.game = game;
     this.audio = audio;
     const fx = this.fx;
+    const offs = [];
+    const on = (type, fn) => offs.push(game.on(type, fn));
     const H = (c) => (c.air ? 2.6 : 1);
-    game.on('attack', ({ tower, target, kind }) => {
+    on('attack', ({ tower, target, kind }) => {
       const v = this.towerViews.get(tower.uid);
       if (v) { v.recoil = 1; v.anim.playAttack?.(); }
       if (kind === 'lightning') {
@@ -510,14 +514,14 @@ export class World {
       }
       audio?.shot(tower.def.attack, tower.def.projectile);
     });
-    game.on('impact', (p) => fx.impact(p));
-    game.on('chain', ({ tower, points }) => fx.lightning(points.map((p) => ({ ...p, y: 1.1 })), ELEMENTS[tower.def.element].color, 0.05));
-    game.on('splash', ({ tower, x, z, radius }) => fx.ring(x, z, radius, ELEMENTS[tower.def.element].color, 0.35, 0.2, 0.6));
-    game.on('strike', ({ x, z }) => { fx.strike(x, z); audio?.thunder(); });
-    game.on('nova', ({ tower, radius, fx: kind }) => { fx.nova(tower.x, tower.z, radius, kind); audio?.nova(kind); });
-    game.on('meteorCast', ({ x, z, delay, radius }) => { fx.meteorCast(x, z, delay, radius); audio?.meteorFall(); });
-    game.on('meteorImpact', ({ x, z, radius }) => { fx.meteorImpact(x, z, radius); audio?.boom(); });
-    game.on('damageText', ({ x, z, amount, crit, spell }) => {
+    on('impact', (p) => fx.impact(p));
+    on('chain', ({ tower, points }) => fx.lightning(points.map((p) => ({ ...p, y: 1.1 })), ELEMENTS[tower.def.element].color, 0.05));
+    on('splash', ({ tower, x, z, radius }) => fx.ring(x, z, radius, ELEMENTS[tower.def.element].color, 0.35, 0.2, 0.6));
+    on('strike', ({ x, z }) => { fx.strike(x, z); audio?.thunder(); });
+    on('nova', ({ tower, radius, fx: kind }) => { fx.nova(tower.x, tower.z, radius, kind); audio?.nova(kind); });
+    on('meteorCast', ({ x, z, delay, radius }) => { fx.meteorCast(x, z, delay, radius); audio?.meteorFall(); });
+    on('meteorImpact', ({ x, z, radius }) => { fx.meteorImpact(x, z, radius); audio?.boom(); });
+    on('damageText', ({ x, z, amount, crit, spell }) => {
       fx.text(x, 2.2, z, `${fmt(amount)}${crit ? '!' : ''}`, crit ? 'crit' : spell ? 'spell' : 'dmg');
       if (crit) {
         // Rate-limited so crit-heavy builds don't turn into constant camera noise.
@@ -540,7 +544,7 @@ export class World {
         el.animate([{ transform: 'scale(1.35)', filter: 'brightness(1.8)' }, { transform: 'scale(1)', filter: 'none' }], { duration: 220, easing: 'ease-out' });
       }
     };
-    game.on('creepDied', ({ creep, bounty }) => {
+    on('creepDied', ({ creep, bounty }) => {
       const big = creep.size === 'boss' || creep.size === 'challenge';
       fx.death(creep, RACE_COLORS[creep.race]);
       fx.text(creep.x, 2.6, creep.z, `+${bounty}`, 'gold');
@@ -555,7 +559,7 @@ export class World {
       audio?.death(creep.size, creep.race);
       this._countKill();
     });
-    game.on('creepLeaked', (c) => {
+    on('creepLeaked', (c) => {
       const v = this.creepViews.get(c.uid);
       const portal = c.size !== 'challenge' && c.size !== 'challengeMass';
       if (v) {
@@ -572,86 +576,87 @@ export class World {
       }
       fx.burst(NEXUS.x, 3.6, NEXUS.z, 0xff3a3a, 30, 6, 0.8, 0.35, 4);
     });
-    game.on('towerBuilt', (t) => {
+    on('towerBuilt', (t) => {
       this._addTower(t, true);
       const r = RARITIES[t.def.rarity];
       fx.buildFanfare(t.x, t.z, r.idx, ELEMENTS[t.def.element].color, r.color, t.def.name);
       audio?.build();
     });
-    game.on('towerUpgraded', (t) => {
+    on('towerUpgraded', (t) => {
       this._removeTower(t.uid);
       this._addTower(t, true);
       fx.levelUp(t);
       fx.buildDust(t.x, t.z, RARITIES[t.def.rarity].color);
       audio?.upgrade();
     });
-    game.on('towerSold', ({ tower, refund }) => {
+    on('towerSold', ({ tower, refund }) => {
       this._removeTower(tower.uid);
       fx.puff(tower.x, 0.5, tower.z, 0x8a7a64, 16, 0.9, 1);
       fx.text(tower.x, 2, tower.z, `+${refund}`, 'gold');
       audio?.sell();
     });
     // Teleported towers (Chrono Jumper) keep their tile; only the body moves.
-    game.on('towerMoved', (t) => {
+    on('towerMoved', (t) => {
       const v = this.towerViews.get(t.uid);
       if (v) { v.group.position.set(t.x, 0, t.z); this.towerBatcher.update(v.batch, v.group); }
       fx.puff(t.x, 0.5, t.z, 0x8fb8ff, 16, 0.9, 1);
     });
-    game.on('levelUp', (t) => { fx.levelUp(t); fx.text(t.x, 3.5, t.z, `Level ${t.level}`, 'level'); audio?.levelUp(); });
-    game.on('itemDrop', ({ x, z, rarity, item }) => {
+    on('levelUp', (t) => { fx.levelUp(t); fx.text(t.x, 3.5, t.z, `Level ${t.level}`, 'level'); audio?.levelUp(); });
+    on('itemDrop', ({ x, z, rarity, item }) => {
       fx.beacon(x, z, RARITIES[rarity].color);
       fx.text(x, 3, z, 'Item!', `item r-${rarity}`);
       audio?.item(rarity);
     });
-    game.on('tomeDrop', ({ x, z }) => { fx.text(x, 3, z, '+1 Tome', 'tome'); fx.burst(x, 1.5, z, 0x6fb8ff, 14, 3, 0.8, 0.25, 0); });
-    game.on('stun', (c) => fx.burst(c.x, H(c) + 1, c.z, 0xffffff, 5, 2, 0.4, 0.15, 0));
-    game.on('execute', (c) => { fx.text(c.x, 2.6, c.z, 'REAPED', 'crit'); fx.burst(c.x, 1, c.z, 0xff3f6a, 20, 5, 0.6, 0.3, 4); });
-    game.on('miss', (c) => fx.text(c.x, 2.4, c.z, 'miss', 'miss'));
-    game.on('immune', (c) => { if (Math.random() < 0.2) fx.text(c.x, 2.4, c.z, 'immune', 'miss'); });
-    game.on('shieldBreak', (c) => { fx.burst(c.x, H(c), c.z, 0x8fd0ff, 24, 5, 0.5, 0.3, 4); audio?.shieldBreak(); });
-    game.on('blink', ({ creep, from }) => fx.blink(from, creep));
-    game.on('bossSpawned', (c) => { fx.bossRift(c.x, c.z, RACE_COLORS[c.race]?.accent ?? 0xa070ff); audio?.bossHorn(); });
+    on('tomeDrop', ({ x, z }) => { fx.text(x, 3, z, '+1 Tome', 'tome'); fx.burst(x, 1.5, z, 0x6fb8ff, 14, 3, 0.8, 0.25, 0); });
+    on('stun', (c) => fx.burst(c.x, H(c) + 1, c.z, 0xffffff, 5, 2, 0.4, 0.15, 0));
+    on('execute', (c) => { fx.text(c.x, 2.6, c.z, 'REAPED', 'crit'); fx.burst(c.x, 1, c.z, 0xff3f6a, 20, 5, 0.6, 0.3, 4); });
+    on('miss', (c) => fx.text(c.x, 2.4, c.z, 'miss', 'miss'));
+    on('immune', (c) => { if (Math.random() < 0.2) fx.text(c.x, 2.4, c.z, 'immune', 'miss'); });
+    on('shieldBreak', (c) => { fx.burst(c.x, H(c), c.z, 0x8fd0ff, 24, 5, 0.5, 0.3, 4); audio?.shieldBreak(); });
+    on('blink', ({ creep, from }) => fx.blink(from, creep));
+    on('bossSpawned', (c) => { fx.bossRift(c.x, c.z, RACE_COLORS[c.race]?.accent ?? 0xa070ff); audio?.bossHorn(); });
     // Mass waves spawn many creeps a second; one rift every few frames reads the same.
     let lastRift = -1;
-    game.on('creepSpawned', (c) => {
+    on('creepSpawned', (c) => {
       if (c.size === 'boss' || c.size === 'challenge' || fx.time - lastRift < 0.08) return;
       lastRift = fx.time;
       fx.spawnRift(c.x, c.z, c.air ? 2.6 : 1);
     });
-    game.on('waveStart', (w) => audio?.waveHorn(w.challenge));
-    game.on('waveCleared', ({ challenge }) => fx.waveClear(NEXUS.x, NEXUS.z, challenge));
-    game.on('research', ({ element }) => { fx.researchFx(NEXUS.x, NEXUS.z, ELEMENTS[element].color); audio?.research(); });
-    game.on('equip', ({ tower, item }) => fx.equipFx(tower, RARITIES[ITEMS[item.id].rarity].color));
-    game.on('oil', ({ tower, item }) => fx.oilFx(tower, RARITIES[ITEMS[item.id].rarity].color));
+    on('waveStart', (w) => audio?.waveHorn(w.challenge));
+    on('waveCleared', ({ challenge }) => fx.waveClear(NEXUS.x, NEXUS.z, challenge));
+    on('research', ({ element }) => { fx.researchFx(NEXUS.x, NEXUS.z, ELEMENTS[element].color); audio?.research(); });
+    on('equip', ({ tower, item }) => fx.equipFx(tower, RARITIES[ITEMS[item.id].rarity].color));
+    on('oil', ({ tower, item }) => fx.oilFx(tower, RARITIES[ITEMS[item.id].rarity].color));
     // Train max fires once per level bought; one effect per burst is enough.
     const lastTrain = new Map();
-    game.on('trained', (t) => {
+    on('trained', (t) => {
       if (fx.time - (lastTrain.get(t.uid) ?? -1) < 0.25) return;
       lastTrain.set(t.uid, fx.time);
       fx.trainFx(t);
     });
-    game.on('victory', () => fx.fireworks(NEXUS.x, NEXUS.z, Object.values(ELEMENTS).map((e) => e.color)));
+    on('victory', () => fx.fireworks(NEXUS.x, NEXUS.z, Object.values(ELEMENTS).map((e) => e.color)));
     // Ability engine visuals
     const SPELL_COLORS = { arcane: 0x8fb8ff, fire: 0xff7a1a, frost: 0x9fe8ff, storm: 0xc8a8ff, nature: 0x8fe04a, shadow: 0xc04dff, holy: 0xfff2a0, iron: 0xffc070, blood: 0xff3f5a, gold: 0xffd34a };
     const col = (k) => SPELL_COLORS[k] || 0xffffff;
-    game.on('cast', ({ tower, active }) => {
+    on('cast', ({ tower, active }) => {
       fx.status.pulse(tower, col(active.effect.fx));
       fx.text(tower.x, 4, tower.z, active.name, 'cast');
       audio?.cast(active.effect.fx);
     });
-    game.on('spellFx', ({ kind, x, z, radius, quiet }) => {
+    on('spellFx', ({ kind, x, z, radius, quiet }) => {
       fx.ring(x, z, radius, col(kind), 0.45, 0.2, quiet ? 0.5 : 1);
       if (!quiet) { fx.flashDisc(x, z, radius * 0.9, col(kind), 0.3); fx.spellFlavor(kind, x, z, radius); }
       fx.burst(x, 1, z, col(kind), quiet ? 6 : 18, 4, 0.5, 0.28, 3);
     });
-    game.on('spellChain', ({ points, fx: kind }) => fx.lightning(points.map((p) => ({ ...p, y: p.y ?? 1.1 })), col(kind), 0.07));
-    game.on('zoneFx', ({ kind, x, z, radius, dur }) => fx.zone(x, z, radius, col(kind), dur));
-    game.on('buffFx', ({ tower, kind }) => {
+    on('spellChain', ({ points, fx: kind }) => fx.lightning(points.map((p) => ({ ...p, y: p.y ?? 1.1 })), col(kind), 0.07));
+    on('zoneFx', ({ kind, x, z, radius, dur }) => fx.zone(x, z, radius, col(kind), dur));
+    on('buffFx', ({ tower, kind }) => {
       fx.ring(tower.x, tower.z, 1.4, col(kind === 'mana' ? 'arcane' : kind), 0.6, 0.3);
       fx.burst(tower.x, 1.5, tower.z, col(kind === 'mana' ? 'arcane' : kind), 12, 2, 0.8, 0.22, -1);
     });
-    game.on('proc', ({ name, x, z, fx: kind }) => { fx.text(x, 3.2, z, name, 'proc'); fx.burst(x, 1.2, z, col(kind), 8, 3, 0.4, 0.22, 2); });
-    game.on('goldFx', ({ x, z, amount }) => fx.text(x, 3, z, `+${amount}`, 'gold'));
+    on('proc', ({ name, x, z, fx: kind }) => { fx.text(x, 3.2, z, name, 'proc'); fx.burst(x, 1.2, z, col(kind), 8, 3, 0.4, 0.22, 2); });
+    on('goldFx', ({ x, z, amount }) => fx.text(x, 3, z, `+${amount}`, 'gold'));
+    return () => { for (const off of offs) off(); };
   }
 
   // Kill streaks: several kills inside a short window trigger a callout. Each tier
@@ -715,10 +720,10 @@ export class World {
   // an aura pulses every few seconds so its reach reads without selecting it.
   _syncBuffFx(t, v, dt) {
     if (v.buffDef !== t.def) {
-      const auras = t.def.abilities.filter((a) => a.type === 'aura');
+      const d = TOWERS[t.def.id];
       v.buffDef = t.def;
-      v.selfStats = new Set(auras.filter((a) => a.selfOnly).map((a) => a.stat));
-      v.castsAura = auras.some((a) => !a.selfOnly && a.radius > 0);
+      v.selfStats = new Set(d.selfStats);
+      v.castsAura = d.castsAura;
     }
     let aura = false;
     if (t.auraMods) for (const k in t.auraMods) if (t.auraMods[k] && !v.selfStats.has(k)) { aura = true; break; }
@@ -833,9 +838,9 @@ export class World {
     this.hoverRing.visible = this.ghost.visible;
     this.hoverRing.position.set(p.x, 0.12, p.z);
     this.hoverRing.scale.setScalar(this.ghostDef.range);
-    const reveal = this.ghostDef.abilities.find((a) => a.type === 'reveal');
-    this.auraRing.visible = !!reveal && this.ghost.visible;
-    if (reveal) { this.auraRing.position.set(p.x, 0.13, p.z); this.auraRing.scale.setScalar(reveal.radius); this._ringColor(this.auraRing, 0x7fe0ff); }
+    const reveal = this.ghostDef.reveal;
+    this.auraRing.visible = reveal != null && this.ghost.visible;
+    if (reveal != null) { this.auraRing.position.set(p.x, 0.13, p.z); this.auraRing.scale.setScalar(reveal); this._ringColor(this.auraRing, 0x7fe0ff); }
   }
 
   showSelection(sel) {
@@ -848,10 +853,10 @@ export class World {
       this.rangeRing.visible = true;
       this.rangeRing.position.set(t.x, 0.12, t.z);
       this.rangeRing.scale.setScalar(t.stats.range);
-      const aura = t.def.abilities.find((a) => a.type === 'reveal' || a.type === 'aura' || a.type === 'creepAura' || a.type === 'nova');
+      const aura = TOWERS[t.def.id].ring;
       if (aura && aura.radius !== t.stats.range) {
         this.auraRing.visible = true;
-        this._ringColor(this.auraRing, aura.type === 'reveal' ? 0x7fe0ff : 0xffd34a);
+        this._ringColor(this.auraRing, aura.kind === 'reveal' ? 0x7fe0ff : 0xffd34a);
         this.auraRing.position.set(t.x, 0.13, t.z);
         this.auraRing.scale.setScalar(aura.radius);
       }

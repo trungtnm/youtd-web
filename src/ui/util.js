@@ -1,8 +1,7 @@
 // Small DOM helpers shared by the HUD and the profile screens.
 
-import { RARITIES, ELEMENTS } from '../data/constants.js';
-import { PIXEL_UI_KEYS } from '../data/pixel-icons.js';
-import { FAMILIES } from '../data/towers.js';
+import { RARITIES, ELEMENTS, FAMILIES } from '../catalog/index.js';
+import { PIXEL_UI_KEYS } from '../catalog/pixel-icons.js';
 import { AI_TOWER_ICONS } from '../world/ai-models.js';
 
 // Escapes text for safe use inside HTML built with template strings.

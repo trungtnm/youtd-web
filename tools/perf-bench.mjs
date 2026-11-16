@@ -1,7 +1,8 @@
 // Render benchmark: drives a local Google Chrome over the DevTools protocol against
 // the running dev server, fills the field with towers and a large crowd, and prints
 // per-frame cost (simulation, render, composer, HUD), draw calls and triangles for
-// each quality preset. Start the dev server first (npm run dev).
+// each quality preset. Start the dev server first (npm run dev). The page runs the
+// game itself (`/?local=1`, the dev-only loopback), so the scene can be scripted.
 //
 //   MAP=sky TOWERS=25 CREEPS=150 QUALITY=low,medium,high THROTTLE=1 DPR=2 npm run bench
 //
@@ -14,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const env = process.env;
-const URL_ = env.URL || 'http://localhost:5317/';
+const URL_ = env.URL || 'http://localhost:5317/?local=1';
 const MAP = env.MAP || 'sky';
 const TOWERS = Number(env.TOWERS ?? 25);
 const CREEPS = Number(env.CREEPS ?? 150);
@@ -68,10 +69,10 @@ const gpu = await ev(`(() => { const gl = window.__youtd.world.renderer.getConte
 await ev(`document.querySelector('#btn-start').click()`);
 await sleep(2500);
 const towers = await ev(`(async () => {
-  const { game: g, world, hud } = window.__youtd;
+  const { sim: g, world, hud } = window.__youtd;
   g.cfg.mode = 'sandbox'; g.gold = 1e9; g.tomes = 1e6; g.lives = 1e9;
   const { FAMILIES } = await import('/src/data/towers.js');
-  const { COLS, ROWS, isBuildable } = await import('/src/sim/map-layout.js');
+  const { COLS, ROWS, isBuildable } = await import('/src/shared/map-layout.js');
   const fams = Object.values(FAMILIES);
   let n = 0, fi = 0;
   for (let c = 0; c < COLS && n < ${TOWERS}; c += 2) for (let r = 0; r < ROWS && n < ${TOWERS}; r += 2) {
@@ -94,7 +95,7 @@ const towers = await ev(`(async () => {
     if (${FINISH}) world.renderer.getContext().finish();
     P.render += performance.now() - t;
     if (P.last) P.frame += t - P.last; P.last = t;
-    P.frames++; P.calls += world.renderer.info.render.calls; P.tris += world.renderer.info.render.triangles; P.creeps += g.creeps.length;
+    P.frames++; P.calls += world.renderer.info.render.calls; P.tris += world.renderer.info.render.triangles; P.creeps += window.__youtd.game.creeps.length;
     return r;
   };
   // Keep the crowd topped up: towers kill creeps, so start more waves as needed.

@@ -3,7 +3,7 @@
 // (https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m, CC0 1.0): the
 // row in tokens.npy, captions.json and objects.json of its ZIP release. The
 // comment is the row's caption. After editing, run `npm run import:pixel-icons`
-// to rebuild public/icons/pixel/atlas.png, src/data/pixel-icons.js and
+// to rebuild public/icons/pixel/atlas.png, src/catalog/pixel-icons.js and
 // docs/pixel-icon-credits.md.
 //
 // Pick a sprite that shows what the name says and, for towers, fits the

@@ -4,7 +4,8 @@
 // scripted item effects are listed as pending until ported.
 
 import { YT_ITEMS } from './youtd/generated.js';
-import { mapMods, baseMods, describeLevelMods, modLabel, isFlatMod } from './youtd/mods.js';
+import { mapMods, baseMods } from './youtd/mods.js';
+import { describeLevelMods, describeMods } from '../shared/mod-text.js';
 import { describeSkill } from './tower-skills.js';
 import { ITEM_PORTS } from './youtd/item-ports.js';
 import { itemPixelIcon } from './pixel-cells.js';
@@ -54,15 +55,7 @@ export const ITEM_LIST = Object.values(ITEMS);
 export const ITEMS_BY_RARITY = { common: [], uncommon: [], rare: [], unique: [] };
 for (const i of ITEM_LIST) ITEMS_BY_RARITY[i.rarity].push(i);
 
-// Readable lines for a flat mods object (used by oils on towers and tower buffs).
-export function describeMods(mods) {
-  return Object.entries(mods).map(([k, v]) => {
-    const sign = v >= 0 ? '+' : '';
-    // debuffDur on a tower is the duration of debuffs it receives.
-    const label = k === 'debuffDur' ? 'duration of debuffs received' : modLabel(k);
-    return isFlatMod(k) ? `${sign}${+v.toFixed(2)} ${label}` : `${sign}${+(v * 100).toFixed(1)}% ${label}`;
-  });
-}
+export { describeMods };
 
 export function describeItem(item) {
   if (item.kind === 'consumable') {

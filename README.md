@@ -15,9 +15,10 @@ items, not about covering the map with towers.
 - A 3D model for every tower family (235) and every creep race and size (25),
   made for this game from concept art, creeps rigged and animated.
 - Online accounts (guest, Google or an emailed link), a profile kept on the
-  server, leaderboards of server-verified runs and a weekly challenge. Runs are
-  verified by replaying them on a deterministic simulation; see
-  [docs/online.md](docs/online.md). The game also plays offline.
+  server, leaderboards and a weekly challenge. Every run is played on the game
+  server and drawn in the browser from its stream, so results come from the
+  server's own simulation; see [docs/online.md](docs/online.md). A run needs a
+  connection to the server.
 - Plain JavaScript ES modules built with Vite. No framework.
 
 ## Quick start
@@ -26,8 +27,13 @@ Requires Node.js and npm.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5317
+cp .dev.vars.example .dev.vars   # set TICKET_SECRET and APP_ORIGIN=http://localhost:5317
+npm run build && npm run api:dev # the game server: accounts and the play server, port 8787
+npm run dev                      # http://localhost:5317 (proxies /api and the play socket)
 ```
+
+The server plays every run, so the game needs `api:dev` running. For work on the
+view alone, `http://localhost:5317/?local=1` runs the game in the page instead.
 
 The dev server also serves `/gallery.html`, a review page showing every tower
 family and creep with its 3D model.
@@ -43,10 +49,14 @@ To open the game from another device on your network, run
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serve the production build on port 5318 |
 | `npm run balance` | Headless balance bot (see below); `LOG=run.json` writes a replayable run log |
-| `npm run check:sim` | Fail on non-deterministic code in `src/sim/` and `src/data/` |
+| `npm run check:sim` | Fail on non-deterministic code in `src/sim/`, `src/data/` and `src/shared/`, or a stale build id or catalog |
 | `npm run test:replay` | Replay, ownership and tampered-log checks |
+| `npm run test:stream` | The state stream rebuilds the game exactly over bot runs; prints traffic and encoding cost |
+| `npm run test:play` | Play server end to end over real sockets (own server on port 8791) |
+| `npm run load:play` | Play server load test: bots at 3x, thread CPU, traffic, API latency |
+| `npm run make:catalog` | Regenerate the client catalog `src/catalog/generated.js` from `src/data/` (also runs before `dev` and `build`) |
 | `npm run replay -- run.json` | Replay one run log |
-| `npm run api:dev` | Local server (game and `/api`) on port 8787, data in `.data/`; run `npm run build` first |
+| `npm run api:dev` | Local server (game, `/api` and the play socket) on port 8787, data in `.data/`; run `npm run build` first |
 | `npm run test:api` | End-to-end API tests against local server instances (`API_SERVER=wrangler` runs them under `wrangler dev`) |
 | `npm run db:backup` | Copy the local database to `.data/backups/` |
 | `npm run deploy:vps` | Deploy the committed HEAD to the VPS with Docker (see [docs/online.md](docs/online.md#deploying)) |
@@ -54,7 +64,7 @@ To open the game from another device on your network, run
 | `npm run import:ai` | Copy the reviewed tower models and icons (`AI_DIR`), regenerate `src/world/ai-models.js` and `docs/ai-model-credits.md` |
 | `npm run import:ai-creeps` | Compress the rigged creep models (`AI_CREEPS_MANIFEST`, `AI_CREEPS_DIR`), regenerate `src/world/ai-creep-models.js` and `docs/ai-creep-credits.md` |
 | `npm run import:pixel-icons` | Build the pixel icon atlas from the sprites chosen in `src/data/pixel-icon-map.js` (`PIXEL_ATLAS_DIR`, the extracted Pixel Art Atlas ZIP) |
-| `npm run bench` | Render benchmark in headless Chrome against the running dev server (`AB_ON`/`AB_OFF` compare a change in one page) |
+| `npm run bench` | Render benchmark in headless Chrome against the running dev server, game in the page (`AB_ON`/`AB_OFF` compare a change in one page) |
 | `node tools/perf-stutter.mjs` | Frame-time spread, CPU profile and GPU time over many towers and overlapping waves; needs the dev server |
 | `node tools/carry-bench.js` | Rank every tower as a single carry against boss, mass and air waves |
 

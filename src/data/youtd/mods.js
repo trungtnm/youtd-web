@@ -52,27 +52,4 @@ export function addLevelMods(acc, mapped, level) {
   for (const [ch, base, add] of mapped) acc[ch] = (acc[ch] || 0) + base + add * level;
 }
 
-const LABELS = {
-  attackSpeed: 'attack speed', damage: 'damage', dpsAdd: 'DPS', crit: 'crit chance', critMult: 'crit damage',
-  multicrit: 'multicrit', spellCrit: 'spell crit chance', spellCritMult: 'spell crit damage', spell: 'spell damage',
-  manaFlat: 'mana', manaPct: 'max mana', manaRegenFlat: 'mana per second', manaRegen: 'mana regeneration',
-  bounty: 'bounty', xp: 'experience', itemFind: 'item chance', itemQuality: 'item quality', trigger: 'trigger chances',
-  buffDur: 'buff duration', debuffDur: 'debuff duration',
-  vsUndead: 'damage to undead', vsBrute: 'damage to brutes', vsHumanoid: 'damage to humanoids', vsFeral: 'damage to feral',
-  vsArcane: 'damage to arcane creeps', vsMass: 'damage to mass', vsNormal: 'damage to normal', vsAir: 'damage to air',
-  vsChampion: 'damage to champions', vsBoss: 'damage to bosses',
-};
-const FLAT = new Set(['multicrit', 'manaFlat', 'manaRegenFlat', 'dpsAdd']);
-
-const fmt = (ch, v) => (FLAT.has(ch) ? `${v >= 0 ? '+' : ''}${+v.toFixed(2)}` : `${v >= 0 ? '+' : ''}${+(v * 100).toFixed(2)}%`);
-
-export function describeLevelMods(mapped) {
-  // Upstream tables contain placeholder modifiers of 0 with no growth; skip them.
-  return mapped.filter(([, base, add]) => base || add).map(([ch, base, add]) => {
-    const per = add ? ` (${fmt(ch, add)} per level)` : '';
-    return `${fmt(ch, base)} ${LABELS[ch] || ch}${per}`;
-  });
-}
-
-export const modLabel = (ch) => LABELS[ch] || ch;
-export const isFlatMod = (ch) => FLAT.has(ch);
+export { describeLevelMods, modLabel, isFlatMod } from '../../shared/mod-text.js';

@@ -16,7 +16,7 @@
 import { Game } from '../src/sim/game.js';
 import { FAMILIES, TOWERS } from '../src/data/towers.js';
 import { generateWave } from '../src/sim/waves.js';
-import { COLS, ROWS, isBuildable, tileToWorld, GROUND_ROUTE } from '../src/sim/map-layout.js';
+import { COLS, ROWS, isBuildable, tileToWorld, GROUND_ROUTE } from '../src/shared/map-layout.js';
 import { xpForLevel } from '../src/data/constants.js';
 
 const WAVE = Number(process.env.WAVE || 90);

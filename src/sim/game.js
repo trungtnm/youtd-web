@@ -11,12 +11,12 @@ import { ITEMS, ITEMS_BY_RARITY } from '../data/items.js';
 import { generateWave, SPECIALS } from './waves.js';
 import { PERKS, PERK_LEVELS, perkFits } from '../data/tower-perks.js';
 import { SPOILS, SPOIL_IDS } from '../data/boss-spoils.js';
-import { GROUND_ROUTE, AIR_ROUTE, sampleRoute, tileToWorld, isBuildable, LEAK_ZONE } from './map-layout.js';
-import { mulberry32, Emitter } from './rng.js';
+import { GROUND_ROUTE, AIR_ROUTE, sampleRoute, tileToWorld, isBuildable, LEAK_ZONE } from '../shared/map-layout.js';
+import { mulberry32, waveRng, Emitter } from './rng.js';
 import { sq, dist, dpow, datan2 } from './dmath.js';
 import { initAbilities, tickTower, castActive, castItemActive, itemAutoOn, runProcs, buffMods, tickCreepDebuffs } from './abilities.js';
 import { runItemHook } from './abilities.js';
-import { COLS, ROWS, worldToTile } from './map-layout.js';
+import { COLS, ROWS, worldToTile } from '../shared/map-layout.js';
 
 const BASE_SPEED = 2.6;
 // Half-width of a tower in world units; YouTD ranges for tower-to-tower effects start at the edge.
@@ -37,6 +37,8 @@ const WARD_MANA = 10; // a ward holds while the creep has at least this much man
 export const TICK = 1 / 60;
 // Ticks between state hashes in the run log (every 10 seconds of game time).
 export const HASH_EVERY = 600;
+// Ticks between folds of the server's hidden entropy into the random stream.
+export const ENTROPY_EVERY = 6;
 
 // Per-player economy. Lives, waves and creeps are shared; every player owns their
 // towers, gold, tomes, research, item stash, random-mode draft and boss spoils.
@@ -99,7 +101,12 @@ class Hasher {
 }
 
 export class Game extends Emitter {
-  constructor({ difficulty = 'medium', mode = 'build', length = 'full', seed = 1, autoWave = false, autoTransmute = [], god = false, modifiers = [], players = 1 } = {}) {
+  // Server runs also pass `waveSeed` (waves come from their own stream) and `entropy`
+  // ({ secret, at(index) }: a value folded into the random stream every ENTROPY_EVERY
+  // ticks), so a player who knows the rules and the preview cannot work out the run's
+  // future. Without them the run depends on `seed` alone, as the balance bot and old
+  // logs expect.
+  constructor({ difficulty = 'medium', mode = 'build', length = 'full', seed = 1, autoWave = false, autoTransmute = [], god = false, modifiers = [], players = 1, waveSeed = null, entropy = null } = {}) {
     super();
     modifiers = [...new Set((Array.isArray(modifiers) ? modifiers : []).filter((m) => MODIFIERS[m]))].sort();
     this.cfg = { difficulty, mode, length, seed, god, modifiers, players };
@@ -117,6 +124,8 @@ export class Game extends Emitter {
     this.startAutoWave = !!autoWave;
     this.startAutoTransmute = autoTransmuteRarities(autoTransmute);
     this.rng = mulberry32(seed);
+    this.waveSeed = waveSeed;
+    this.entropy = entropy;
     this.diff = DIFFICULTIES[difficulty];
     this.finalWave = LENGTHS[length].waves;
 
@@ -156,11 +165,12 @@ export class Game extends Emitter {
       groups: { size: {}, armor: {}, race: {} },
     };
 
-    for (let i = 1; i <= 6; i++) this.upcoming.push(generateWave(i, difficulty, this.rng));
+    for (let i = 1; i <= 6; i++) this.upcoming.push(this.makeWave(i));
     if (mode === 'random') for (const pl of this.players) this.grantRandomTowers(5, true, pl);
   }
 
   newUid() { return this.nextUid++; }
+  makeWave(level) { return generateWave(level, this.cfg.difficulty, this.waveSeed == null ? this.rng : waveRng(this.waveSeed, level)); }
   playerOf(t) { return this.players[t?.owner ?? 0]; }
 
   // ------------------------------------------------------------------ queries
@@ -751,7 +761,7 @@ export class Game extends Emitter {
   startWave() {
     const def = this.upcoming.shift();
     this.level = def.level;
-    this.upcoming.push(generateWave(def.level + this.upcoming.length + 1, this.cfg.difficulty, this.rng));
+    this.upcoming.push(this.makeWave(def.level + this.upcoming.length + 1));
     const wave = { def, idx: 0, timer: 0, alive: 0, done: false };
     this.activeWaves.push(wave);
     this.nextWaveTimer = this.autoWave ? ECON.waveGap + def.list.length * def.interval : ECON.clearGap;
@@ -909,6 +919,7 @@ export class Game extends Emitter {
   step() {
     while (this.pending.length && this.pending[0][0] <= this.tick) this.applyLogged(this.pending.shift());
     if (this.isOver()) return false;
+    if (this.entropy && this.tick % ENTROPY_EVERY === 0) this.rng.mix(this.entropy.at(this.tick / ENTROPY_EVERY));
     this.advance(TICK);
     this.tick++;
     if (this.tick % HASH_EVERY === 0) this.hashes.push([this.tick, this.stateHash()]);
@@ -1013,6 +1024,8 @@ export class Game extends Emitter {
     const { difficulty, mode, length, seed, modifiers, players } = this.cfg;
     return {
       v: LOG_VERSION, build, seed,
+      ...(this.waveSeed != null ? { waveSeed: this.waveSeed } : {}),
+      ...(this.entropy ? { entropy: this.entropy.secret } : {}),
       cfg: { difficulty, mode, length, modifiers, players, autoWave: this.startAutoWave, autoTransmute: this.startAutoTransmute },
       cmds: this.log, hashes: this.hashes,
       end: { tick: this.tick, hash: this.stateHash(), phase: this.phase },

@@ -1,7 +1,7 @@
 // Leaderboards: the best verified run per player on a setup, and the weekly
 // challenge, where every player gets the same seed and settings.
 
-import { DIFFICULTIES, MODES, LENGTHS, MODIFIERS } from '../data/constants.js';
+import { DIFFICULTIES, MODES, LENGTHS, MODIFIERS } from '../catalog/index.js';
 import { recordKey } from '../meta/profile.js';
 import { fmt } from '../world/world.js';
 import { esc } from './util.js';

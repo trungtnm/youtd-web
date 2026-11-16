@@ -1,18 +1,22 @@
 # Online play
 
-Players get an account (a guest at first, then Google or an emailed link), a
-profile kept on the server, and leaderboards that only list runs the server has
-replayed and confirmed. The game still plays without lag and works offline: the
-network is only used to start a run and to upload it when it ends.
+Every run is played on the game server. The browser sends the player's commands
+over a WebSocket and draws the run from a stream of its visible state; the rules,
+the seeds and the random state stay on the server, which records each result from
+its own simulation. Players get an account (a guest at first, then Google or an
+emailed link), a profile kept on the server, and leaderboards. A run needs a
+connection to the server: without one the menu explains why a run cannot start.
 
 ## Pieces
 
 | Part | Path | Role |
 |---|---|---|
-| Simulation | `src/sim/` | Deterministic; replays a run from its seed and command log (see [architecture](architecture.md#ticks-commands-and-replays)) |
-| Replay | `src/sim/replay.js` | `checkLog`, `replayLog(log, { build })` |
-| Profile fold | `src/meta/profile.js` | `applyRun`: the same rules locally and on the server |
-| Browser client | `src/online/online.js`, `src/online/api.js` | Account state, run tickets, upload outbox |
+| Simulation | `src/sim/` | Deterministic; runs on the server only (see [architecture](architecture.md#ticks-commands-and-replays)) |
+| Play server | `server/play/` | `host.js` (socket upgrades, sessions, limits, recording), `runner.js` and `worker.js` (play threads: a `Game` per run on a 100 ms clock), `encode.js` (state stream), `store.js` (command logs), `entropy.js` |
+| Stream | `src/net/schema.js`, `src/net/game-view.js`, `src/net/play.js` | Message layouts; the browser's read-only copy of the run; the socket client |
+| Replay | `src/sim/replay.js` | `checkLog`, `replayLog(log, { build, entropyFor })`: stored logs, the weekly review and uploads from older pages |
+| Profile fold | `src/meta/run-record.js` | `applyRun`: a run's summary into the profile, records and achievements |
+| Browser client | `src/online/online.js`, `src/online/api.js` | Account state and the server profile |
 | UI | `src/ui/account.js`, `src/ui/boards.js`, `src/ui/hall.js`, `src/ui/end-screen.js` | Account panel, leaderboards and weekly challenge, Hall account tab, verification status |
 | API | `worker/` | Routes, auth, verification, boards; written as a Cloudflare Worker module (`fetch`, `queue`, `scheduled`) |
 | Host | `server/` | Node server that runs `worker/` unchanged and supplies its bindings |
@@ -38,57 +42,83 @@ The same `worker/` code still runs under `wrangler dev` (`npm run api:dev:wrangl
 
 ## Trust model
 
-The browser is never trusted for outcomes. A run starts with a ticket the server
-signs (HMAC with a key derived from `TICKET_SECRET`; OAuth cookies and weekly
-seeds use their own derived keys): run id, user, server-chosen seed, settings,
-simulation build, 7-day expiry. When the run ends the client uploads the gzip of
-`{ ticket, log, claim }`. The queue consumer replays the log with the server's
-copy of the simulation and folds the replayed `summary()` into the profile with
-`applyRun`. Records, totals, achievements, unlocks and leaderboard rows come only
-from replays. The client's `claim` is used for two things only: the history entry
-of a run the server did not replay, and deciding which runs to replay when the
-budget is tight.
+The browser is never trusted for outcomes, and it never holds the rules. The
+page is made from `src/catalog/` (names, costs, shown stats, description text)
+and draws what the server streams; the production bundle fails to compile if view
+code imports `src/sim/`, `src/data/` or `server/` (see
+[architecture](architecture.md#client-and-server)). The server runs the `Game`,
+applies the player's commands at the next tick of its own clock, and folds the
+run's `summary()` into the profile with `applyRun` when it ends. Records, totals,
+achievements, unlocks and leaderboard rows come only from those runs.
 
-What a modified client cannot do: change gold or other state (the checkpoints and
-the replay disagree), issue commands a player could not (the replay runs the
-same rule checks; malformed commands fail `validCommand`), pick its seed (the
-server picks it), replay a ticket with a different log (a second upload must
-extend the first), finish faster than 3x speed allows (`end.tick / 60 / 3` must
-fit in the time since the ticket, plus 120 s), claim an outcome its log does not
-end in, submit another account's weekly log (identical weekly command lists are
-refused; see [Weekly review](#weekly-review) for retimed copies), use modifiers its account has not unlocked, or play God mode online.
-What it can do: play well with help (a bot, macros), and restart a run until it
-likes the seed. Unused tickets count as runs in the profile when they expire,
-but restarting is not prevented. Help is limited by rate limits and leaderboard
-review, not prevented.
+The randomness of a run cannot be worked out ahead by a player, even one holding
+a full copy of the rules: the server draws the seed, a separate wave seed (waves
+come from their own stream, so the six-wave preview says nothing about the stream
+that rolls crits, drops and perks) and a 32-byte entropy secret, and every 6 ticks
+folds `HMAC-SHA256(secret, index)` into the random stream (`Game({ waveSeed,
+entropy })`). None of them leaves the server until the run has ended; the stored
+log carries them so `npm run replay` reproduces the run. The weekly challenge
+derives its wave seed and secret from `TICKET_SECRET` and the week, so everyone
+meets the same waves and the same luck.
+
+What a modified client cannot do: change state, issue commands a player could not
+(they pass `validCommand` and the same rule checks; a refused one answers with an
+error event), learn the seeds or future waves, run the clock past 3x, act on
+another account's run (the account comes from the session cookie checked at the
+socket upgrade, never from a message), use modifiers its account has not
+unlocked, or get God mode runs recorded.
+
+What stays visible, by design: everything the interface shows (names, costs, shown
+stats, descriptions, the map, the armor table), everything that happens on screen
+(damage numbers, drops, the six-wave preview), and what was published before this
+design (the repository history while it was public, and earlier bundles). Patient
+observation can still estimate formulas. Bots that play through the normal controls
+are not prevented; rate limits and leaderboard review keep them in check.
 
 ## Run lifecycle
 
-1. `POST /api/runs/start` with the menu settings (or `weekly: true`) returns
-   `{ runId, ticket, seed, cfg }`; the client builds the `Game` from them.
-   Without a server the run uses a local seed and is recorded in this browser's
-   profile only.
-2. Every action goes through `game.command`, so `game.exportLog(SIM_BUILD)` holds
-   the whole run.
-3. At the end the client queues the upload in the outbox (`localStorage`
-   `youtd-reforged-outbox`) and sends it. Network errors, 429 and 5xx keep it for a
-   retry (15 s, doubling to 10 minutes; also on the browser `online` event).
-4. The server checks the ticket and log, stores the log and queues it for a verifier.
-   Statuses: `queued`, `verified`, `rejected` (replay disagreed; error and tick
-   stored), `unverified` (budget guard or simulation updated since the ticket;
-   history only), `deferred` (budget paused; replayed when the month resets).
-5. A tab opened before a deploy runs an older simulation build than the server;
-   it shows "New version available" and does not start online runs until it is
-   reloaded.
-6. The client polls `GET /api/runs/:id`; the end screen shows the status. Its
-   result is previewed at once with `applyRun` on a copy of the account profile.
-7. A run continued after victory uploads again with the same ticket. The new log
-   must extend the old one; the profile adds only the difference, and the
-   leaderboard keeps the score at victory. An unsent victory upload stays queued
-   ahead of the continued one.
+1. The page opens `/api/play/ws?c=<CATALOG_ID>`. The upgrade needs `Origin` equal to
+   `APP_ORIGIN` (403), the catalog the server was made with (409: the page is
+   outdated and shows "New version available") and a session cookie, guests
+   included (401). The server answers `hello` and says whether it holds a run for
+   the account (the menu then offers "Continue run"). Every start and resume
+   checks the session again, so a socket outlives neither a sign-out nor a revoked
+   session (it closes with 4001); starts are serialised per account.
+2. `start { cfg, weekly, god, autoWave }` passes the start checks (`openRun` in
+   `worker/runs.js`: settings, unlocked modifiers, 30 starts an hour) and creates
+   the run row, so an unfinished start still counts as a run. God mode skips the
+   row and is never recorded. A new start ends the account's earlier run as
+   abandoned (recorded like any ended run).
+3. A play thread creates the `Game`, sends `init` (the whole visible state), and
+   every 100 ms applies the commands received since the last slice (stamped with
+   the slice's first tick), steps `6 x speed` ticks and sends a `slice`.
+   `cmd { op, args }`, `speed { n }` (0 pauses, 1-3) and `leave` (back to the
+   menu; the run is held) are the only other messages; the page pauses the run while its settings are open or the tab is
+   hidden.
+4. Each run's commands go to `DATA_DIR/play/<run>.jsonl` after a header (settings,
+   seeds, secret, simulation build), with a tick mark and summary every 5 s and
+   when the socket drops.
+5. A dropped socket holds the run: no ticks, no CPU. The page shows "Reconnecting",
+   retries with backoff and resumes; a reload resumes from memory. A run held 10
+   minutes leaves memory, and a resume rebuilds it by replaying its file. A server
+   restart saves every live run first and resumes them the same way. A held run's
+   file is kept 7 days.
+6. When the run ends (victory, defeat, End run, Abandon) the host records it with
+   `recordServerRun` (`worker/verify.js`): the log goes to `LOGS` like an upload
+   did, the summary is folded into the profile and the boards, and the page gets
+   `over { summary, result }` for the end screen. A run continued after victory is
+   recorded again when it ends; the profile adds only the difference and the board
+   keeps the score at victory.
+7. A deploy that changes `src/sim/`, `src/data/` or `src/shared/` changes
+   `SIM_BUILD`. Runs held across it cannot be replayed with the new rules: at boot
+   they are closed and kept as unverified history from their last saved summary.
 
-A deploy that changes `src/sim/` or `src/data/` changes `SIM_BUILD`. Runs started
-before it are kept as unverified history.
+Pages from before the play server ran the game in the browser and uploaded a log
+that the verifier replayed. `POST /api/runs/start` now answers 410 ("reload the
+page"); uploads (`POST /api/runs/submit`) are still accepted and verified for the
+tickets those tabs hold, and the new page sends a leftover outbox once. No ticket
+can be issued any more, so the last ones expire 7 days after the switch; after
+that the upload route, the verify queue and its budget guard can be removed.
 
 ## API
 
@@ -100,7 +130,7 @@ All responses are JSON with `Cache-Control: no-store` (boards are cached 30 s),
 
 | Route | Purpose |
 |---|---|
-| `GET /api/me` | Current user (or null), budget mode, simulation build |
+| `GET /api/me` | Current user (or null), budget mode, simulation build, catalog id |
 | `GET /api/config` | `{ contact }`: the `CONTACT_EMAIL` shown in the game's Contact section (null hides it) |
 | `POST /api/auth/guest` | Create a guest account and session if there is none |
 | `GET /api/auth/google`, `GET /api/auth/google/callback` | Google sign-in (code flow, PKCE, state cookie). With `?popup=1` the callback answers with a page that posts `{ type: 'signin', result }` on the `youtd-auth` BroadcastChannel and closes; otherwise it redirects to `/?signin=google` or `/?signin=error` |
@@ -111,25 +141,28 @@ All responses are JSON with `Cache-Control: no-store` (boards are cached 30 s),
 | `POST /api/auth/logout` | End the session |
 | `GET /api/sessions`, `DELETE /api/sessions/:id` | Signed-in devices |
 | `GET /api/profile`, `PUT /api/profile` | Profile and pending runs; change name, title, crest |
-| `POST /api/runs/start`, `POST /api/runs/submit`, `GET /api/runs/:id` | Run tickets, uploads, status |
+| `GET /api/play/ws` (WebSocket) | The play stream; see [Run lifecycle](#run-lifecycle) and `src/net/schema.js` |
+| `POST /api/runs/start` | 410: pages from before the play server reload |
+| `POST /api/runs/submit`, `GET /api/runs/:id` | Uploads from older pages and their status (until their tickets expire) |
 | `GET /api/leaderboard?key=`, `GET /api/leaderboard/weekly` | Top 50, best verified run per player; each entry has a 4-hex `tag` so equal names stay distinct. Cached 30 s at the edge |
 | `GET /api/account/export`, `DELETE /api/account` | Download or delete all account data |
 
 Board keys are `recordKey(cfg)` (`medium/build/full+glass`) and
-`weekly:<ISO week>`. The weekly challenge uses one seed for everyone, Trial
+`weekly:<ISO week>`. The weekly challenge uses one set of seeds for everyone, Trial
 length, no modifiers, difficulty cycling medium, hard, extreme and mode
 alternating build and random.
 
 ## Weekly review
 
-Everyone plays the weekly challenge on the same seed, so a copied log is valid
-under any account. Two checks keep copies off the weekly board:
+Everyone plays the weekly challenge with the same seeds and the same luck, so one
+player's commands, played again under another account, give the same run. Two
+checks keep copies off the weekly board:
 
-- An upload whose command list equals another account's weekly run is refused
-  (409 `duplicate_log`).
+- An upload (from an older page) whose command list equals another account's
+  weekly run is refused (409 `duplicate_log`).
 - A copy that was retimed or padded with harmless commands still ends with the
   same towers on the same tiles. The verifier hashes the towers standing at the
-  end (`towerLayout` in `worker/verify.js`) into `runs.layout_hash`. When another
+  end (`towerLayout` in `worker/verify.js`, for server runs and uploads alike) into `runs.layout_hash`. When another
   account's verified run on the same board has that hash, the new run still
   counts for its player's profile, but its board entry is stored with
   `hidden = 1` and a `note` naming the earlier run.
@@ -183,6 +216,9 @@ and the free Brevo quota from abuse.
 
 | Limit | Value | Where |
 |---|---|---|
+| Play socket | 8 KB a message; 10 messages and 30 commands a second (more are dropped, a socket that keeps flooding is closed); unknown or malformed messages close it; 8 sockets per IP (/64 for IPv6); a client with over 1 MB unsent is dropped and resumes | `server/play/host.js` |
+| Play sessions | `PLAY_MAX_SESSIONS` runs playing at once (100; held runs do not count), beyond which a start answers `full`; one run per account; 50,000 commands a run | `server/play/` |
+| Play threads | `PLAY_THREADS` (cores minus one, at least one); a run stays on its thread | `server/play/host.js` |
 | Upload size | 512 KB gzip, 8 MB unpacked | `worker/logs.js` |
 | Log size | 50,000 commands, 4 hours of game time | `src/sim/replay.js` |
 | Rate limits per hour | 3 emails per address, 10 per IP; 30 run starts and 60 uploads per user; 20 guests per IP; 30 link lookups per IP (IPv6 counted per /64) | `worker/limits.js` |
@@ -190,7 +226,15 @@ and the free Brevo quota from abuse.
 | Replay concurrency | `QUEUE_CONCURRENCY` verifier threads (2); a replay is bounded by the log size limits | `server/index.js` |
 | Request body | 2 MB in the server, 1 MB in nginx | `server/index.js`, `deploy/nginx/` |
 
-Budget guard (`worker/budget.js`): each replay's CPU is estimated from the work
+Capacity (`npm run load:play`: bots in God mode calling waves early at 3x, so the
+field fills with high-level creeps): on the development machine (10 cores, two play
+threads) 100 sessions reaching waves 70-86 used at most 45% of a thread, the
+longest slice took 60 ms, the server held 512 MB and `/api/me` answered in 1 ms
+(p95). Traffic was 21 KB/s per player; the stream test's worst second at 3x is
+13 KB. Run the load test on the VPS before raising `PLAY_MAX_SESSIONS`: it must
+stay under 60% per thread.
+
+Budget guard (`worker/budget.js`, uploads from older pages only): each replay's CPU is estimated from the work
 the replay did (the estimate was needed on Workers, whose clocks do not advance
 during pure computation, and keeps the guard independent of the host)
 (`replayLog` returns `work`: per tick, 1 plus its creeps, towers and
@@ -217,15 +261,21 @@ runs are deleted.
 ```bash
 cp .dev.vars.example .dev.vars   # set TICKET_SECRET; DEV_MAIL_ECHO=1 returns links instead of mailing
 npm run build                    # the server serves dist/
-npm run api:dev                  # http://localhost:8787 (game and API); data in .data/, migrated on start
+npm run api:dev                  # http://localhost:8787 (game, API and play server); data in .data/, migrated on start
 npm run test:api                 # end-to-end API tests (own instances on 8787-8789)
+npm run test:play                # play server end to end (own instance on 8791)
+npm run test:stream              # the stream reproduces the game (no server needed)
+npm run load:play                # SESSIONS=100 SECONDS=120 PLAY_THREADS=2
 ```
 
-`api:dev` restarts when `worker/` or `server/` change. `npm run dev` (Vite, port 5317) proxies `/api` to 8787. For sign-in through the
-Vite server, set `APP_ORIGIN=http://localhost:5317` in `.dev.vars`, since the
-Origin check and the OAuth redirect use it. Rebuilding while `api:dev` runs
-replaces `dist/`; restart `api:dev` afterwards. With no server reachable the
-game shows "Offline" and keeps progress in the browser.
+`api:dev` restarts when `worker/` or `server/` change. `npm run dev` (Vite, port
+5317) proxies `/api`, the play socket included, to 8787. Playing through the
+Vite server needs `APP_ORIGIN=http://localhost:5317` in `.dev.vars`, since the
+socket's Origin check, the request Origin check and the OAuth redirect use it.
+Rebuilding while `api:dev` runs replaces `dist/`; restart `api:dev` afterwards.
+Without `api:dev` the menu says the server cannot be reached. `/?local=1` on the
+dev server runs the game in the page through the same stream
+(`src/dev/local-play.js`, never in a production bundle) for view work and the benches.
 
 ## Deploying
 
@@ -274,7 +324,12 @@ First-time setup on the VPS (done once):
 3. Cloudflare DNS: `A youtd → <VPS_PUBLIC_IP>`, proxied. SSL mode Full (strict).
 4. nginx: install the site's port-80 block, `certbot certonly --webroot -w
    /var/www/letsencrypt -d youtd.0xtrungtran.com`, then the full file;
-   `nginx -t && systemctl reload nginx`. The certbot timer renews it.
+   `nginx -t && systemctl reload nginx`. The certbot timer renews it. The file's
+   `location = /api/play/ws` block passes the WebSocket upgrade; it must be in
+   place before a version with the play server is deployed. The server pings each
+   socket every 30 s, so Cloudflare's 100 s idle limit does not cut paused runs.
+5. Play capacity: `PLAY_THREADS` and `PLAY_MAX_SESSIONS` in `.env` (defaults: cores
+   minus one, and 100); set them from `npm run load:play` run on the VPS.
 
 Backups (`/home/trungtran/projects/youtd/data/backups/`): the cron copies the database once a day and
 keeps the newest 14 (`BACKUP_KEEP`); every deploy and every pending migration
@@ -287,10 +342,7 @@ local development database.
 
 ## Multiplayer readiness
 
-The pieces above are built for more than one player: commands carry a player
-slot, `Game` keeps an economy per player and checks tower ownership, commands can
-be scheduled ahead with `game.inputDelay`, and the state hash detects machines
-drifting apart. A co-op or versus mode would add a Durable Object per room that
-relays tick-stamped commands between players (no simulation on the server
-during play) and submits the merged log to the same verifier. Logs with more
-than one player are refused by `submit` today.
+Commands carry a player slot, `Game` keeps an economy per player and checks tower
+ownership, and the play server already runs every game. A versus or co-op room is
+a session with more than one socket: each player's commands carry their slot, and
+each socket gets the stream of its own lane.

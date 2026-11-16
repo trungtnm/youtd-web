@@ -7,6 +7,7 @@ import { hit, LIMITS, ipKey } from './limits.js';
 import { emailsPaused, countEmail, sendMail, magicLinkMail } from './mail.js';
 import { getBudget } from './budget.js';
 import { SIM_BUILD } from '../src/sim/sim-build.js';
+import { CATALOG_ID } from '../src/catalog/generated.js';
 
 const TOKEN_TTL = 15 * 60_000;
 const OAUTH_TTL = 10 * 60;
@@ -18,7 +19,7 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{32,64}$/;
 // The body of /api/me and /api/auth/guest.
 export async function meBody(env, user) {
   if (!user) return { user: null };
-  return { user: { ...userView(user), tag: await userTag(user.id) }, verify: (await getBudget(env)).mode, build: SIM_BUILD };
+  return { user: { ...userView(user), tag: await userTag(user.id) }, verify: (await getBudget(env)).mode, build: SIM_BUILD, catalog: CATALOG_ID };
 }
 
 function withCookies(res, cookies) {

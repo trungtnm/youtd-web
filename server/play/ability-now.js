@@ -2,8 +2,8 @@
 // per-level growth; these are worked out for this tower's level, growth and
 // bonuses. describeAbility/describeEffect print them right after the text they refine.
 
-import { effectBase } from '../sim/abilities.js';
-import { describeStatMod } from '../data/tower-skills.js';
+import { effectBase } from '../../src/sim/abilities.js';
+import { describeStatMod } from '../../src/shared/mod-text.js';
 
 const SPELL_KINDS = new Set(['spellDamage', 'chainSpell', 'zone']);
 const fmt = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}k` : `${Math.round(n)}`);

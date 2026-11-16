@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { mat, glow } from '../models.js';
-import { ELEMENTS, ELEMENT_IDS } from '../../data/constants.js';
+import { ELEMENTS, ELEMENT_IDS } from '../../catalog/index.js';
 import {
   fbm, HALF_X, HALF_Z, distToRoute, outside, onEntryRoad, clearOfRoad as clearOf, nearTileCentre, mk, instanced,
   buildPathRibbon, buildAirLane, riftMaterial, GROUND_ROUTE, BLOCKED_TILES, SPAWN, PORTAL, PORTAL_DIR, NEXUS, tileToWorld, roadStripGeometry, STONE_CELLS,

@@ -1,12 +1,20 @@
-// Run tickets and submissions. A run starts with a server-signed ticket (seed, cfg,
-// build) and ends with a gzip log that the verifier replays.
+// Run starts and the uploads of runs played in the browser.
+//
+// Runs are played on the server now (server/play/): they start over the play socket
+// (openRun below holds the checks) and are recorded from the server's own result.
+// Builds that ran the game in the browser started runs here with a signed ticket and
+// uploaded a gzip log that the verifier replays. Starting answers 410; uploads stay
+// open for the tickets those builds already hold. No new ticket can be issued, so
+// the last ones expire TICKET_TTL (7 days) after the switch is deployed; after that
+// submitRun, getRun, the verify queue consumer and its budget guard can be removed.
 
 import { cleanCfg, checkLog } from '../src/sim/replay.js';
-import { recordKey, newRunState } from '../src/meta/profile.js';
+import { recordKey } from '../src/meta/profile.js';
+import { newRunState } from '../src/meta/run-record.js';
 import { unlockedSet } from '../src/meta/achievements.js';
 import { SIM_BUILD } from '../src/sim/sim-build.js';
-import { json, fail, readJson, readBody } from './http.js';
-import { signBlob, openBlob, randomId, randomBytes, subkey, sha256Hex } from './crypto.js';
+import { json, fail, readBody } from './http.js';
+import { openBlob, randomId, randomBytes, subkey, sha256Hex } from './crypto.js';
 import { hit, LIMITS, ipKey } from './limits.js';
 import { weekOf, weeklyCfg, weeklySeed, weeklyKey } from './leaderboard.js';
 import { getBudget, isImportant, shareExceeded } from './budget.js';
@@ -30,21 +38,26 @@ const modsEqual = (a, b) => a.length === b.length && a.every((m, i) => m === b[i
 
 // ---------------------------------------------------------------- start
 
-export async function startRun(ctx) {
-  const { env, user } = ctx;
-  const body = await readJson(ctx.req);
-  await hit(env, 'start', user.id, LIMITS.start);
+// A page from before the switch asks for a ticket: it has to reload to play.
+export function startRun() {
+  fail(410, 'reload', 'The game now runs on the server. Reload the page to play.');
+}
 
+// The checks every run start passes (settings, unlocked modifiers, the hourly limit)
+// and its run row, created at once so an unfinished start still counts as a run.
+// Throws HttpError. Returns { rid, cfg, seed, weekly, week, boardKey, iat }.
+export async function openRun(env, user, body) {
+  await hit(env, 'start', user.id, LIMITS.start);
   const now = Date.now();
-  let cfg, seed, boardKey;
-  const weekly = body.weekly === true;
+  let cfg, seed, boardKey, week = null;
+  const weekly = body?.weekly === true;
   if (weekly) {
-    const week = weekOf(now);
+    week = weekOf(now);
     cfg = weeklyCfg(week);
     seed = await weeklySeed(env, week);
     boardKey = weeklyKey(week);
   } else {
-    const raw = body.cfg;
+    const raw = body?.cfg;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail(400, 'bad_cfg', 'cfg is required.');
     if (raw.god) fail(400, 'god_mode', 'God mode runs cannot be verified.');
     const clean = cleanCfg({ difficulty: raw.difficulty, mode: raw.mode, length: raw.length, modifiers: raw.modifiers, players: 1 });
@@ -58,11 +71,10 @@ export async function startRun(ctx) {
   }
 
   const rid = randomId();
-  const ticket = await signBlob(await subkey(env.TICKET_SECRET, 'ticket'), { rid, uid: user.id, seed, cfg, build: SIM_BUILD, weekly, iat: now, exp: now + TICKET_TTL });
   await env.DB.prepare(
     "INSERT INTO runs (id, user_id, status, cfg, seed, build, board_key, weekly, iat) VALUES (?, ?, 'started', ?, ?, ?, ?, ?, ?)",
   ).bind(rid, user.id, JSON.stringify(cfg), seed, SIM_BUILD, boardKey, weekly ? 1 : 0, now).run();
-  return json({ runId: rid, ticket, seed, build: SIM_BUILD, cfg });
+  return { rid, cfg, seed, weekly, week, boardKey, iat: now };
 }
 
 // ---------------------------------------------------------------- submit
@@ -116,6 +128,8 @@ export async function submitRun(ctx) {
   const log = body.log;
   const bad = checkLog(log);
   if (bad) fail(422, 'invalid_log', bad);
+  // Wave seeds and entropy belong to server runs; a browser-played log never had them.
+  if (log.waveSeed !== undefined || log.entropy !== undefined) fail(422, 'invalid_log', 'Uploaded logs cannot carry server seeds.');
   // The claim picks which runs get replayed while the budget is tight, so it must agree with the log.
   if (!PHASE_OUTCOME[log.end.phase].includes(claim.outcome)) fail(422, 'bad_claim', 'claim.outcome does not match the log.');
 

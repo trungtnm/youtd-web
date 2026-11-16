@@ -73,8 +73,8 @@ export class AccountPanel {
     const msg = this.msg ? `<p class="acct-msg">${esc(this.msg)}</p>` : '';
     if (o.status === 'checking') { $('#account-body').innerHTML = '<p class="hall-note">Connecting…</p>'; return; }
     if (!o.ready) {
-      $('#account-body').innerHTML = `${msg}<p class="hall-note">The game server cannot be reached. You can keep playing: runs are saved in this browser
-        ${u ? `and runs already started online upload when you reconnect` : ''}.</p>
+      $('#account-body').innerHTML = `${msg}<p class="hall-note">The game server cannot be reached. Runs are played on the server, so a new run
+        can start once it is back${u ? ', and a run you left is still held there' : ''}.</p>
         <div class="row"><button class="btn" data-act="retry">Try again</button></div>`;
       return;
     }

@@ -2,7 +2,7 @@
 // inline CSS variables that place a tower's or item's cell in the atlas, or '' when
 // it has no sprite.
 
-import { PIXEL_ATLAS, PIXEL_TOWER_CELLS, PIXEL_ITEM_CELLS } from './pixel-icons.js';
+import { PIXEL_ATLAS, PIXEL_TOWER_CELLS, PIXEL_ITEM_CELLS } from '../catalog/pixel-icons.js';
 
 const pixelCell = (cell) => {
   if (cell == null) return '';

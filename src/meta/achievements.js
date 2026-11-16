@@ -1,7 +1,8 @@
-// Pure achievement bookkeeping: turns a run summary and the profile into newly
-// earned achievements, progress and unlocks. No storage, no DOM.
+// Achievement bookkeeping the client and server share: rewards, progress and unlocks
+// from the catalog. Judging a run (src/meta/run-record.js) needs the achievement
+// tests and stays on the server.
 
-import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID } from '../data/achievements.js';
+import { ACHIEVEMENT_BY_ID } from '../catalog/index.js';
 
 // Abandoned runs earn nothing until this many waves were cleared, so quitting early cannot farm.
 export const ABANDON_MIN_WAVES = 10;
@@ -14,34 +15,6 @@ export function rewardsOf(a) {
 
 export function countsForAchievements(sum) {
   return !sum.cfg.god && !(sum.outcome === 'abandoned' && sum.wavesCleared < ABANDON_MIN_WAVES);
-}
-
-// `counted` holds what this same game already contributed (a run continued after
-// victory is evaluated again when it finally ends), so counters only add the difference.
-export function evaluateRun(sum, profile, counted = {}) {
-  const result = { earned: [], progress: {}, counted: { ...counted }, unlocks: [] };
-  if (!countsForAchievements(sum)) return result;
-  for (const a of ACHIEVEMENTS) {
-    let done = false;
-    if (a.counter) {
-      const run = a.counter(sum);
-      const value = (profile.progress[a.id] || 0) + Math.max(0, run - (counted[a.id] || 0));
-      result.progress[a.id] = value;
-      result.counted[a.id] = run;
-      done = value >= a.target;
-    } else if (a.collect) {
-      const set = new Set([...(profile.progress[a.id] || []), ...a.collect(sum)]);
-      result.progress[a.id] = [...set];
-      done = set.size >= a.target;
-    } else {
-      done = a.test(sum);
-    }
-    if (done && !profile.achievements[a.id]) {
-      result.earned.push(a.id);
-      result.unlocks.push(...rewardsOf(a));
-    }
-  }
-  return result;
 }
 
 // [current, target] for achievements that build up over several runs, else null.

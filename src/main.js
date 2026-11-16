@@ -4,16 +4,14 @@ import { World } from './world/world.js';
 import { MAPS, DEFAULT_MAP } from './world/environment.js';
 import { HUD } from './ui/hud.js';
 import { Audio } from './audio/audio.js';
-import { Game, TICK } from './sim/game.js';
-import { DIFFICULTIES, MODES, LENGTHS, MODIFIERS } from './data/constants.js';
-import { ACHIEVEMENT_BY_ID, UNLOCKS } from './data/achievements.js';
+import { DIFFICULTIES, MODES, LENGTHS, MODIFIERS, ACHIEVEMENT_BY_ID, UNLOCKS } from './catalog/index.js';
 import { unlockedSet } from './meta/achievements.js';
 import { esc, pxi } from './ui/util.js';
 import { Hall } from './ui/hall.js';
-import { MUSIC_TRACKS } from './data/music-tracks.js';
-import { loadProfile, recordRun, recordKey, newRunState, applyRun } from './meta/profile.js';
-import { SIM_BUILD } from './sim/sim-build.js';
+import { MUSIC_TRACKS } from './catalog/music-tracks.js';
+import { loadProfile, recordKey } from './meta/profile.js';
 import { Online } from './online/online.js';
+import { PlayClient } from './net/play.js';
 import { AccountPanel } from './ui/account.js';
 import { Boards } from './ui/boards.js';
 
@@ -29,16 +27,21 @@ const world = new World($('#app'), $('#overlay'));
 world.setMap(settings.map);
 const audio = new Audio();
 const hud = new HUD(world, audio);
-let game = null;
-let runState = null; // what this game already wrote to the profile
-let runTicket = null; // { runId, ticket } when the server issued this run's seed
-let paused = false;
+let game = null;      // the GameView of the run on screen
+let unbindWorld = null;
+let pendingBuild = null; // { c, r, keep } until the tower built there shows up
 
-// The account (guest or signed in) when the game server is reachable. Its profile,
-// built by the server from verified runs, decides unlocks; without one the profile
-// stored in this browser does.
+// The account (guest or signed in). Its profile, built by the server from the runs it
+// played, decides unlocks; the copy in this browser is shown while offline.
 const online = new Online();
 const activeProfile = () => online.profile || loadProfile().profile;
+
+// Runs are played on the server and drawn from its stream. On the dev server,
+// `/?local=1` runs them in the page instead (src/dev/local-play.js; never in a build).
+// Listeners are registered with onPlay and attached to whichever client is used.
+let play = new PlayClient();
+const playHandlers = [];
+const onPlay = (type, fn) => playHandlers.push([type, fn]);
 
 // Interface scale follows the window (1600x900 is the design size), times the player's preference.
 function applyUiScale() {
@@ -149,14 +152,46 @@ function renderAccountChip() {
   const u = online.user;
   chip.classList.toggle('offline', !online.canStartRuns);
   chip.innerHTML = online.status === 'checking' ? '<span>Connecting…</span>'
-    : !online.ready ? '<span>Offline</span><small>Progress stays in this browser</small>'
-    : online.outdated ? '<span>New version available</span><small>Reload the page to play online</small>'
+    : !online.ready ? '<span>Offline</span><small>Runs are played on the game server</small>'
+    : online.outdated ? '<span>New version available</span><small>Reload the page to play</small>'
     : `<span>${esc(u.name)}</span><small>${u.guest ? 'Guest · Sign in to keep progress' : 'Signed in'}</small>`;
+  renderPlayStatus();
 }
-online.on('change', refreshMenu);
+
+// The game runs on the server: without it (or with an outdated page, or a full
+// server) the menu says why a run cannot start, and offers to continue a held run.
+function playBlocker() {
+  if (play.local) return '';
+  if (online.status === 'checking') return 'Connecting to the game server…';
+  if (!online.ready) return 'The game server cannot be reached, so a run cannot start. Check your connection; the menu retries when you are back online.';
+  if (online.outdated) return 'A new version of the game is out. Reload the page to play.';
+  if (play.state === 'full') return 'The game server is full right now. Try again in a few minutes.';
+  return '';
+}
+function renderPlayStatus() {
+  const why = playBlocker();
+  $('#play-status').textContent = why;
+  $('#play-status').classList.toggle('hidden', !why);
+  for (const b of [$('#btn-start'), $('#btn-setup')]) b.disabled = !!why && online.status !== 'checking';
+  $('#btn-start').dataset.tip = why;
+  $('#btn-continue').classList.toggle('hidden', !!why || !play.hasRun || !!game);
+}
+let accountId = null;
+online.on('change', () => {
+  // A different account, or a guest that signed in (a new session cookie): the play
+  // socket was opened with the previous session.
+  const id = online.user ? `${online.user.id}|${online.user.guest}` : null;
+  if (id !== accountId) { if (accountId !== null && !game) play.reset?.(); accountId = id; }
+  refreshMenu();
+  // Learn whether the server holds a run for this account (it offers Continue).
+  if (online.canStartRuns && play.state === 'idle') play.connect().catch(() => {});
+});
 online.on('profile', refreshMenu);
-// The end screen follows the upload and verification of the run it shows.
-online.on('runStatus', (r) => { if (runTicket && r.runId === runTicket.runId) hud.setRunVerify(r.status); });
+onPlay('hello', renderPlayStatus);
+onPlay('state', (s) => {
+  renderPlayStatus();
+  $('#reconnect').classList.toggle('hidden', !(s === 'reconnecting' && game));
+});
 // A sign-in finished: in the Google popup, by redirect (`?signin=`), through an emailed link,
 // or in another tab ('elsewhere', which only refreshes the account). New accounts pick a name.
 function signedIn(result) {
@@ -179,11 +214,11 @@ online.config().then(({ contact }) => {
   $('#contact').hidden = false;
 }).catch(() => {});
 
-// Credits for everything the game uses that was not written for it; the docs/ files
-// list each asset.
+// Credits for everything the game uses that was not written for it; the credit lists
+// (docs/*-credits.md, served by the game as /credits/*.txt) name each asset.
 {
   const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
-  const doc = (file) => link(`https://github.com/trungtnm/youtd-3js/blob/main/docs/${file}`, `docs/${file}`);
+  const doc = (name, text) => link(`/credits/${name}.txt`, text);
   const section = (title, body, wide) => `<div${wide ? ' class="wide"' : ''}><h5>${title}</h5><p>${body}</p></div>`;
   $('#credits-text').innerHTML = [
     section('Game data', `Tower and item data from ${link('https://github.com/Praytic/youtd2', 'YouTD 2')} (MIT license),
@@ -191,15 +226,15 @@ online.config().then(({ contact }) => {
     section('3D models', `Tower and creep models and the tower icons were made for this game: concept art and extra side and back views
       generated with an OpenAI image model, turned into 3D with ${link('https://github.com/microsoft/TRELLIS', 'TRELLIS')} (MIT licence, Microsoft);
       held weapons joined to towers and creeps rigged and animated in ${link('https://www.blender.org', 'Blender')}; compressed with
-      ${link('https://gltf-transform.dev', 'glTF-Transform')}. See ${doc('ai-model-credits.md')} and ${doc('ai-creep-credits.md')}.`),
+      ${link('https://gltf-transform.dev', 'glTF-Transform')}. See the ${doc('ai-model-credits', 'tower model credits')} and ${doc('ai-creep-credits', 'creep model credits')}.`),
     section('Music and sound', `${MUSIC_TRACKS.map((t) => `"${t.title}"`).join(', ')}, generated for this game with Google's Lyria 3 Pro
-      music model (Gemini app; SynthID watermark); see ${doc('music-credits.md')}. Sound effects are synthesised in-game with Web Audio.`),
+      music model (Gemini app; SynthID watermark); see the ${doc('music-credits', 'music credits')}. Sound effects are synthesised in-game with Web Audio.`),
     section('Effects', `Lightning bolts, the meteor's burning rock, its molten ground cracks and the erupting ice crystals are adapted from
       ${link('https://github.com/achrefelouafi/LinearAbiltyCastingThreeJS', 'LinearAbiltyCastingThreeJS')} by mohamedachrefelouafi (MIT license).
       Projectiles, impacts, status and buff effects are made for this game.`),
     section('Icons', `Tower icons are cut out of the towers' concept art. Item and interface icons are pixel-art sprites from the
       ${link('https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m', 'Pixel Art Atlas')} by Angais
-      (${link('https://creativecommons.org/publicdomain/zero/1.0/', 'CC0 1.0')}; AI-generated sprites, outlined and upscaled), listed in ${doc('pixel-icon-credits.md')}.`),
+      (${link('https://creativecommons.org/publicdomain/zero/1.0/', 'CC0 1.0')}; AI-generated sprites, outlined and upscaled), listed in the ${doc('pixel-icon-credits', 'icon credits')}.`),
     section('Engine and fonts', `Built with ${link('https://threejs.org', 'three.js')} (MIT license). Fonts
       ${link('https://fonts.google.com/specimen/Cinzel', 'Cinzel')}, Cinzel Decorative and ${link('https://fonts.google.com/specimen/Inter', 'Inter')}
       via Google Fonts, licensed under the ${link('https://openfontlicense.org', 'SIL Open Font License')}.`),
@@ -215,12 +250,17 @@ function showMenu() {
   world.cam.tx = 0; world.cam.tz = 2;
   if (game) { world.game = null; clearWorld(); }
   game = null;
+  play.leave();
+  $('#reconnect').classList.add('hidden');
+  renderPlayStatus();
   renderMods();
   renderBest();
   renderMenuTitle();
 }
 
 function clearWorld() {
+  unbindWorld?.();
+  unbindWorld = null;
   for (const uid of [...world.towerViews.keys()]) world._removeTower(uid);
   for (const [, v] of world.creepViews) world.scene.remove(v.group);
   world.creepViews.clear();
@@ -232,47 +272,67 @@ function clearWorld() {
   world.setGhost(null);
 }
 
-// Online runs get their seed and settings from the server, which later replays the
-// run to verify it. Without a connection the run is kept in this browser.
+// A run starts (or resumes) on the server; the page draws it from the stream.
 let starting = false;
-async function startGame(weekly = false) {
+async function startGame(weekly = false, resume = false) {
   if (starting) return;
   audio.init();
   audio.click();
+  const why = playBlocker();
+  if (why) { $('#best-score').textContent = why; showMenuStep(true); return; }
   const god = settings.god === 'on';
-  let cfg = { difficulty: settings.difficulty, mode: settings.mode, length: settings.length, modifiers: activeModifiers() };
-  let seed = (Math.random() * 1e9) | 0;
-  runTicket = null;
-  if (online.canStartRuns && !god) {
-    starting = true;
-    $('#btn-start').disabled = true;
-    const t = await online.startRun(cfg, weekly);
-    $('#btn-start').disabled = false;
-    starting = false;
-    if (!t.error) { runTicket = { runId: t.runId, ticket: t.ticket }; seed = t.seed; cfg = { ...cfg, ...t.cfg }; }
-    else if (t.error === 'outdated') { showMenuStep(true); $('#best-score').textContent = 'A new version of the game is out. Reload the page to play online; this run would stay in this browser.'; renderAccountChip(); return; }
-    else if (t.error !== 'offline' && t.error !== 'network') { showMenuStep(true); $('#best-score').textContent = t.message || 'The server refused to start this run.'; return; }
+  const cfg = { difficulty: settings.difficulty, mode: settings.mode, length: settings.length, modifiers: activeModifiers() };
+  starting = true;
+  for (const b of [$('#btn-start'), $('#btn-continue')]) b.disabled = true;
+  let ans;
+  try {
+    ans = resume ? await play.resume() : await play.start({ cfg, weekly, god, autoWave: settings.autoWave });
+  } catch {
+    ans = { kind: 'offline' };
   }
-  if (weekly && !runTicket) { $('#best-score').textContent = 'The weekly challenge needs a connection to the game server.'; return; }
+  starting = false;
+  for (const b of [$('#btn-start'), $('#btn-continue')]) b.disabled = false;
+  renderPlayStatus();
+  if (ans.kind !== 'init') {
+    const msg = ans.kind === 'full' ? 'The game server is full right now. Try again in a few minutes.'
+      : ans.kind === 'error' ? ans.value?.message || 'The server refused to start this run.'
+      : ans.kind === 'closed' && ans.value === 'signedout' ? 'Your sign-in changed. Press the button again to play.'
+      : ans.kind === 'closed' ? 'That run has ended.'
+      : 'The game server cannot be reached. Try again in a moment.';
+    showMenuStep(!resume);
+    $('#best-score').textContent = msg;
+    if (resume) { $('#play-status').textContent = msg; $('#play-status').classList.remove('hidden'); }
+    return;
+  }
+  beginRun(ans.value, resume);
+}
+
+function beginRun(view, resumed) {
   if (game) clearWorld();
-  game = new Game({ ...cfg, autoWave: settings.autoWave, seed, god });
-  world.bind(game, audio);
+  game = view;
+  pendingBuild = null;
+  unbindWorld = world.bind(game, audio);
   hud.setGame(game);
   hud.onAutoWave = (on) => { settings.autoWave = on; save(SETTINGS_KEY, settings); };
-  hud.setSpeed(1);
-  paused = false;
-  runState = newRunState();
-  tickBudget = 0;
-  // A win holds the end screen back so the fireworks over the crystal can be seen.
-  game.on('victory', () => { audio.victory(); endRun(2500); });
-  game.on('defeat', () => { audio.defeat(); endRun(); });
+  hud.speed = resumed ? (game.paused ? 0 : game.speed) : 1;
+  if (!resumed) game.setSpeed(1);
+  // A tower built from a click is selected once it appears (placing stops unless Shift was held).
+  game.on('towerBuilt', (t) => {
+    if (!pendingBuild || t.c !== pendingBuild.c || t.r !== pendingBuild.r) return;
+    const keep = pendingBuild.keep && (game.cfg.mode !== 'random' || game.towerStash.includes(hud.placing));
+    pendingBuild = null;
+    if (!keep) { hud.stopPlacing(); hud.select({ type: 'tower', uid: t.uid }); }
+  });
+  game.on('error', () => { pendingBuild = null; });
   $('#menu').classList.add('hidden');
   $('#endscreen').classList.add('hidden');
   $('#hud').classList.remove('hidden');
+  renderPlayStatus();
   world.cam.menu = false;
   world.cam.tyaw = 0;
   world.cam.tdist = 66 * world.viewScale;
   world.focus(0, 0);
+  if (resumed) { hud.banner('Welcome back', 'Your run continues where you left it'); return; }
   hud.banner('Prepare', game.cfg.god ? 'God mode: everything unlocked, nothing is recorded'
     : settings.mode === 'random' ? 'Your first towers have been drafted' : 'Research an element and build your first towers');
   hud.hint('Pick a tower on the right, place it beside the path, then press <b>Start</b> or <b>Space</b>.');
@@ -280,6 +340,7 @@ async function startGame(weekly = false) {
 }
 
 $('#btn-start').addEventListener('click', () => startGame(false));
+$('#btn-continue').addEventListener('click', () => startGame(false, true));
 // The welcome screen opens on Start Game and the controls; Start Game moves on to run setup.
 function showMenuStep(setup) {
   $('#menu-intro').classList.toggle('hidden', setup);
@@ -299,35 +360,53 @@ document.querySelectorAll('.menu-tab').forEach((tab) => tab.addEventListener('cl
 }));
 $('#btn-back').addEventListener('click', () => showMenuStep(false));
 $('#btn-again').addEventListener('click', () => { $('#endscreen').classList.add('hidden'); showMenu(); });
-// Records the finished run (once per game; God mode is skipped) and shows the summary.
-// An online run is uploaded for the server to verify; the end screen previews its
-// result on a copy of the account profile with the same rules the server applies.
-// The run is recorded and uploaded at once; `delay` (ms) only holds back the end screen.
-function endRun(delay = 0) {
-  const sum = game.summary();
-  if (runTicket) {
-    const profile = structuredClone(activeProfile());
-    const result = { ...applyRun(profile, sum, runState), saved: true };
-    hud.showEnd(sum, result, profile, 'uploading', delay);
-    const claim = { outcome: sum.outcome, level: sum.level, wavesCleared: sum.wavesCleared, score: sum.score, kills: sum.kills, time: sum.time };
-    online.submitRun({ ...runTicket, log: game.exportLog(SIM_BUILD), claim }).catch(() => hud.setRunVerify('waiting'));
-    return;
-  }
-  const result = recordRun(sum, runState);
-  if (result) applyCrest(result.profile);
-  hud.showEnd(sum, result, result?.profile || loadProfile().profile, online.user && !sum.cfg.god ? 'local' : null, delay);
-}
+// The server records the run and sends its summary and result; a win holds the end
+// screen back so the fireworks over the crystal can be seen.
+onPlay('over', async (m) => {
+  if (!game) return;
+  const won = m.summary.outcome === 'won';
+  if (won) audio.victory(); else audio.defeat();
+  let profile = activeProfile();
+  if (m.result) profile = await online.refreshProfile().catch(() => profile);
+  if (m.result) applyCrest(profile);
+  const result = m.result ? { ...m.result, saved: true } : null;
+  hud.showEnd(m.summary, result, profile, m.god || !m.result ? null : 'verified', won ? 2500 : 0);
+});
+// The server ended the run on screen (another tab took it, or the server changed).
+const CLOSED_TEXT = {
+  elsewhere: 'This run continues in another tab.',
+  replaced: 'This run continues in another tab.',
+  stale: 'The game was updated, so this run could not continue. It is kept in your history.',
+  signedout: 'You signed out, so the run was left on the server.',
+  ended: 'That run has ended.',
+};
+onPlay('closed', (reason) => {
+  if (!game || reason === 'none') return;
+  showMenu();
+  $('#play-status').textContent = CLOSED_TEXT[reason] || 'The server could not continue this run. Start a new one.';
+  $('#play-status').classList.remove('hidden');
+});
 
 $('#btn-endless').addEventListener('click', () => {
-  if (!game.command('continue')) return;
+  game.command('continue');
   $('#r-wavemax').textContent = '';
   $('#endscreen').classList.add('hidden');
 });
 
 // ---------------------------------------------------------------- settings modal
 
+// The run pauses on the server while the settings are open, and in a hidden tab
+// (the browser stops drawing it), then goes on at the speed it had.
+let speedBeforePause = null;
+function holdRun(hold) {
+  if (!game) return;
+  if (hold && speedBeforePause === null) { speedBeforePause = hud.speed; game.setSpeed(0); }
+  else if (!hold && speedBeforePause !== null) { game.setSpeed(speedBeforePause); speedBeforePause = null; }
+}
+document.addEventListener('visibilitychange', () => { if ($('#settings').classList.contains('hidden')) holdRun(document.hidden); });
+
 function openSettings(open) {
-  paused = open;
+  holdRun(open);
   $('#settings').classList.toggle('hidden', !open);
   if (open) {
     $('#set-ui').value = settings.uiScale;
@@ -342,9 +421,11 @@ $('#btn-resume').addEventListener('click', () => openSettings(false));
 // Abandoning ends a run in progress; one that never started a wave just returns to the menu.
 $('#btn-quit').addEventListener('click', () => {
   openSettings(false);
-  if (game?.command('finish')) return; // a secured run ends as a victory instead of being abandoned
-  if (!game || game.level < 1 || !game.command('abandon')) { showMenu(); return; }
-  endRun();
+  if (!game) { showMenu(); return; }
+  // A secured run ends as a victory instead of being abandoned; the end screen follows.
+  if (game.secured() && !game.isOver()) { game.command('finish'); return; }
+  if (game.level < 1 || game.isOver()) { showMenu(); return; }
+  game.command('abandon');
 });
 for (const [id, key, num] of [['#set-ui', 'uiScale', true], ['#set-sfx', 'sfx', true], ['#set-music', 'music', true], ['#set-dmg', 'dmg'], ['#set-edge', 'edge'], ['#set-bloom', 'bloom'], ['#set-shadows', 'shadows']]) {
   $(id).addEventListener('input', (e) => { settings[key] = num ? Number(e.target.value) : e.target.checked; applySettings(); });
@@ -372,17 +453,16 @@ canvas.addEventListener('pointerup', (e) => {
   if (hud.placing) {
     const tile = world.pickGround();
     if (!tile) return;
-    const t = game.command('build', { id: hud.placing, c: tile.c, r: tile.r });
-    if (t) {
-      const keep = e.shiftKey && (game.cfg.mode !== 'random' || game.towerStash.includes(hud.placing));
-      if (!keep) { hud.stopPlacing(); hud.select({ type: 'tower', uid: t.uid }); }
-    }
+    const err = game.buildCheck(hud.placing, tile.c, tile.r);
+    if (err) { hud.toast(err, 'error'); audio.error(); return; }
+    game.command('build', { id: hud.placing, c: tile.c, r: tile.r });
+    pendingBuild = { c: tile.c, r: tile.r, keep: e.shiftKey };
     return;
   }
   const hit = world.pickUnit();
   if (hit && hit.type === 'tower' && hud.selectedItem) {
     const t = game.towers.get(hit.uid);
-    if (t && game.command('equip', { item: hud.selectedItem, tower: t.uid })) { audio.upgrade(); hud.selectedItem = null; hud.hint(''); }
+    if (t) { game.command('equip', { item: hud.selectedItem, tower: t.uid }); hud.selectedItem = null; hud.hint(''); hud.renderStash(true); }
     hud.select(hit);
     return;
   }
@@ -396,7 +476,7 @@ canvas.addEventListener('drop', (e) => {
   const uid = Number(e.dataTransfer.getData('text/item'));
   world.mouse.ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   const hit = world.pickUnit();
-  if (uid && hit?.type === 'tower' && game.command('equip', { item: uid, tower: hit.uid })) { audio.upgrade(); hud.select(hit); }
+  if (uid && hit?.type === 'tower') { game.command('equip', { item: uid, tower: hit.uid }); hud.select(hit); }
 });
 
 window.addEventListener('keydown', (e) => {
@@ -429,19 +509,14 @@ window.addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------- loop
 
 let last = performance.now();
-let tickBudget = 0;
-const MAX_FRAME_TICKS = 12; // 3x speed at a 20 fps floor
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (game && !paused && hud.speed > 0 && $('#endscreen').classList.contains('hidden')) {
-    // The simulation runs in fixed ticks so the run replays exactly from its log;
-    // game speed changes how many ticks a frame runs, never the tick length.
-    tickBudget = Math.min(tickBudget + dt * hud.speed, MAX_FRAME_TICKS * TICK);
-    while (tickBudget >= TICK) { tickBudget -= TICK; game.step(); }
-    world.tickAlpha = tickBudget / TICK;
-  }
+  // The server runs the game; the view plays its stream a little behind and moves
+  // creeps and shots smoothly between slices, so no blending between ticks is needed.
+  if (game) { game.advance(Math.min(0.25, (now - (frame.lastPlay ?? now)) / 1000)); world.tickAlpha = 1; }
+  frame.lastPlay = now;
   if (game && hud.placing) {
     const tile = world.pickGround();
     world.updateGhost(tile, tile ? !game.buildCheck(hud.placing, tile.c, tile.r) : false);
@@ -453,7 +528,8 @@ function frame(now) {
     const boss = game.creeps.some((c) => c.alive && (c.size === 'boss' || c.size === 'challenge'));
     if (audio.ctx) audio.setMood(boss ? 'boss' : game.creeps.length ? 'battle' : 'calm');
   }
-  const fxDt = game && (paused || hud.speed === 0) ? 0 : dt * (game ? Math.max(1, hud.speed * 0.75) : 1);
+  const still = game && (game.paused || !$('#settings').classList.contains('hidden'));
+  const fxDt = still ? 0 : dt * (game ? Math.max(1, game.speed * 0.75) : 1);
   world.render(fxDt || dt * 0.0001, hud.selection, dt);
   hud.update(dt);
 }
@@ -465,4 +541,10 @@ requestAnimationFrame((t) => {
   setTimeout(() => $('#loading').classList.add('hidden'), 250);
 });
 
-window.__youtd = { get game() { return game; }, world, hud };
+// Scripted checks read the view; on the dev server with ?local=1, `sim` is the Game itself.
+window.__youtd = { get game() { return game; }, world, hud, get play() { return play; }, sim: null };
+
+const attachPlay = (client) => { play = client; for (const [type, fn] of playHandlers) client.on(type, fn); renderPlayStatus(); };
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('local')) {
+  import('./dev/local-play.js').then(({ LocalPlay }) => { const p = new LocalPlay(); p.local = true; attachPlay(p); });
+} else attachPlay(play);

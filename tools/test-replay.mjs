@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { replayLog } from '../src/sim/replay.js';
 import { TOWER_LIST } from '../src/data/towers.js';
-import { isBuildable, COLS, ROWS } from '../src/sim/map-layout.js';
+import { isBuildable, COLS, ROWS } from '../src/shared/map-layout.js';
+import { entropyFor, newSecret } from '../server/play/entropy.js';
 
 const BUILD = 'test';
 const tiles = [];
@@ -36,8 +37,8 @@ function play(g, slot, el, until) {
   if (g.level < until && g.activeWaves.length === 0) cmd('wave');
 }
 
-function run(players, waves) {
-  const g = new Game({ difficulty: 'easy', seed: 4242, players });
+function run(players, waves, extra = {}) {
+  const g = new Game({ difficulty: 'easy', seed: 4242, players, ...extra });
   g.on('error', () => {});
   g.command('wave');
   while (!g.isOver() && g.level < waves && g.tick < 60 * 60 * 30) {
@@ -137,6 +138,27 @@ test('a log exported from the defeat event replays (the game does this at run en
   const r = replayLog(log, { build: BUILD });
   assert.equal(r.error, null);
   assert.equal(r.game.phase, 'lost');
+});
+
+test('a server run (wave seed and hidden entropy) replays with its secret', () => {
+  const secret = newSecret();
+  const g = run(1, 10, { waveSeed: 991, entropy: entropyFor(secret) });
+  const log = JSON.parse(JSON.stringify(g.exportLog(BUILD)));
+  assert.equal(log.entropy, secret);
+  assert.equal(log.waveSeed, 991);
+  const r = replayLog(log, { build: BUILD, entropyFor });
+  assert.equal(r.error, null);
+  assert.equal(r.game.stateHash(), g.stateHash());
+  assert.equal(replayLog(log, { build: BUILD }).error, 'needs the entropy source');
+  const wrong = replayLog({ ...log, entropy: newSecret() }, { build: BUILD, entropyFor });
+  assert.equal(wrong.ok, false);
+});
+
+test('with a wave seed the waves do not depend on the combat seed', () => {
+  const a = new Game({ seed: 1, waveSeed: 5 }), b = new Game({ seed: 2, waveSeed: 5 }), c = new Game({ seed: 1, waveSeed: 6 });
+  assert.deepEqual(a.wavePreview(6), b.wavePreview(6));
+  assert.notDeepEqual(a.wavePreview(6), c.wavePreview(6));
+  assert.equal(a.rng.state(), new Game({ seed: 1, waveSeed: 7 }).rng.state());
 });
 
 test('the simulation is deterministic across fresh games', () => {

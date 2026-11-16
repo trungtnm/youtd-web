@@ -3,9 +3,10 @@
 // re-queues work the budget guard deferred.
 
 import { replayLog } from '../src/sim/replay.js';
-import { applyRun, newRunState, sanitize, HISTORY_MAX } from '../src/meta/profile.js';
+import { sanitize, HISTORY_MAX } from '../src/meta/profile.js';
+import { applyRun, newRunState } from '../src/meta/run-record.js';
 import { SIM_BUILD } from '../src/sim/sim-build.js';
-import { loadLog, logKey } from './logs.js';
+import { loadLog, logKey, storeLog } from './logs.js';
 import { commitRun } from './commit.js';
 import { getBudget, chargeCpu, workCost, RUN_OVERHEAD_MS } from './budget.js';
 import { profileOf } from './profile.js';
@@ -77,26 +78,61 @@ export async function verifyRun(env, runId) {
     return reject(env, run, result.error, result.tick);
   }
 
-  const sum = result.game.summary();
-  const copy = run.weekly ? await weeklyCopy(env, run, result.game) : null;
+  // A newer submission replaced this log and has its own queue message.
+  const still = (fresh) => fresh.status === 'queued' && fresh.log_ver === run.log_ver;
+  await recordResult(env, run, result.game.summary(), { layout: towerLayout(result.game), still });
+}
+
+// Folds a trusted summary (a replayed log, or a run the play server ran) into the
+// profile, the run row and the boards, in one commit that retries while the profile
+// changes underneath. `extra` adds run columns; `still(row)` says whether a re-read row
+// is still the one to record (false stops quietly). Returns the public result, or
+// null when the account or the run is gone.
+export async function recordResult(env, run, sum, { layout = null, extra = {}, still = () => true } = {}) {
+  const copy = run.weekly && layout ? await weeklyCopy(env, run, layout) : null;
   for (let i = 0; i < COMMIT_RETRIES; i++) {
     const user = await getUser(env, run.user_id);
-    if (!user) return; // account deleted meanwhile
+    if (!user) return null; // account deleted meanwhile
     const profile = profileOf(user);
     const runState = run.run_state ? JSON.parse(run.run_state) : newRunState();
     const now = Date.now();
     const out = applyRun(profile, sum, runState, now);
-    const set = { status: 'verified', error: null, err_tick: null, result: JSON.stringify(publicResult(sum, out)), run_state: JSON.stringify(runState) };
+    const result = publicResult(sum, out);
+    const set = { ...extra, status: 'verified', error: null, err_tick: null, result: JSON.stringify(result), run_state: JSON.stringify(runState) };
     if (copy) set.layout_hash = copy.hash;
     // A run continued past victory keeps the board score it had at victory.
     const board = sum.continued ? null : { key: run.board_key, sum, now, hidden: copy?.note || null };
-    if (await commitRun(env, { run, set, profile, rev: user.rev, board })) return;
-    // A newer submission replaced this log and has its own queue message.
-    const fresh = await env.DB.prepare('SELECT * FROM runs WHERE id = ?').bind(runId).first();
-    if (!fresh || fresh.status !== 'queued' || fresh.log_ver !== run.log_ver) return;
+    if (await commitRun(env, { run, set, profile, rev: user.rev, board })) return result;
+    const fresh = await env.DB.prepare('SELECT * FROM runs WHERE id = ?').bind(run.id).first();
+    if (!fresh || !still(fresh)) return null;
     run = fresh;
   }
   throw new Error('profile kept changing'); // lets the queue retry
+}
+
+// Records a run the play server ran: its log is stored like an uploaded one (same
+// retention), and its own summary is the trusted result. `layout` is towerLayout() of
+// the final game. Returns the public result, or null when the run row is gone.
+export async function recordServerRun(env, runId, sum, log, layout) {
+  const run = await env.DB.prepare('SELECT * FROM runs WHERE id = ?').bind(runId).first();
+  if (!run) return null;
+  const ver = run.log_ver + 1;
+  await storeLog(env, run.user_id, run.id, ver, log);
+  const claim = { outcome: sum.outcome, level: sum.level, wavesCleared: sum.wavesCleared, score: Math.floor(sum.score), kills: sum.kills, time: sum.time };
+  const extra = { log_ver: ver, log_ticks: log.end.tick, submitted_at: Date.now(), attempts: 0, claim: JSON.stringify(claim), cmds_hash: await sha256Hex(JSON.stringify(log.cmds)) };
+  const result = await recordResult(env, run, sum, { layout, extra, still: (fresh) => fresh.log_ver === run.log_ver });
+  if (result && run.log_ver > 0) await env.LOGS.delete(logKey(run.user_id, run.id, run.log_ver)).catch(() => {});
+  return result;
+}
+
+// A run the server held when its simulation changed: its last saved summary becomes
+// an unverified history entry, as for an upload from an older build.
+export async function recordStaleServerRun(env, runId, sum) {
+  const run = await env.DB.prepare('SELECT * FROM runs WHERE id = ?').bind(runId).first();
+  if (!run || run.status !== 'started') return;
+  const claim = sum ? { outcome: sum.outcome, level: sum.level, wavesCleared: sum.wavesCleared, score: Math.floor(sum.score), kills: sum.kills, time: sum.time }
+    : { outcome: 'abandoned', level: 0, wavesCleared: 0, score: 0, kills: 0, time: 0 };
+  await markUnverified(env, { ...run, claim: JSON.stringify(claim) });
 }
 
 // Every player gets the same weekly seed, so another player's log, retimed or padded
@@ -107,8 +143,7 @@ export function towerLayout(game) {
   return [...game.towers.values()].map((t) => `${t.def.id}@${t.c},${t.r}`).sort().join(';');
 }
 
-async function weeklyCopy(env, run, game) {
-  const layout = towerLayout(game);
+async function weeklyCopy(env, run, layout) {
   if (!layout) return null;
   const hash = await sha256Hex(layout);
   const other = await env.DB.prepare(
