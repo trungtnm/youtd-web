@@ -383,6 +383,5 @@ Questions, bug reports or feedback: [0xtrungtran@gmail.com](mailto:0xtrungtran@g
 
 ## License
 
-No license has been chosen for this project's own code yet, so it is not open source for
-now. Third-party parts keep their own licenses, listed under
-[Credits and licensing](#credits-and-licensing).
+This project's own code is released under the [MIT License](LICENSE). Third-party
+parts keep their own licenses, listed under [Credits and licensing](#credits-and-licensing).

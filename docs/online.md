@@ -323,7 +323,8 @@ First-time setup on the VPS (done once):
    recreates the container with the new values.
 3. Cloudflare DNS: `A youtd → <VPS public IP>`, proxied. SSL mode Full (strict).
 4. nginx: install the site's port-80 block, `certbot certonly --webroot -w
-   /var/www/letsencrypt -d youtd.0xtrungtran.com`, then the full file;
+   /var/www/letsencrypt -d youtd.0xtrungtran.com`, then the full file with
+   `<VPS_PUBLIC_IP>` replaced by the server's public address;
    `nginx -t && systemctl reload nginx`. The certbot timer renews it. The file's
    `location = /api/play/ws` block passes the WebSocket upgrade; it must be in
    place before a version with the play server is deployed. The server pings each
@@ -352,7 +353,8 @@ First-time setup, as for production with these differences:
    is covered by Cloudflare's certificate for `*.0xtrungtran.com`; `beta.youtd`
    would not be.
 4. nginx: `deploy/nginx/beta-youtd.0xtrungtran.com.conf`, its certificate via
-   `certbot certonly --webroot -w /var/www/letsencrypt -d beta-youtd.0xtrungtran.com`.
+   `certbot certonly --webroot -w /var/www/letsencrypt -d beta-youtd.0xtrungtran.com`;
+   fill in `<VPS_PUBLIC_IP>` as for production.
 
 Backups (`/home/trungtran/projects/youtd/data/backups/`): the cron copies the database once a day and
 keeps the newest 14 (`BACKUP_KEEP`); every deploy and every pending migration
