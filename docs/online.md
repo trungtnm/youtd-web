@@ -279,7 +279,7 @@ dev server runs the game in the page through the same stream
 
 ## Deploying
 
-Production runs on the VPS `ctb-1` (<VPS_PUBLIC_IP>, SSH alias in `~/.ssh/config`)
+Production runs on the VPS `ctb-1` (an SSH alias in `~/.ssh/config`)
 at `https://youtd.0xtrungtran.com`. Requests go browser → Cloudflare proxy →
 nginx (`deploy/nginx/youtd.0xtrungtran.com.conf`, TLS with a Let's Encrypt
 certificate) → the container on `127.0.0.1:3200`.
@@ -321,7 +321,7 @@ First-time setup on the VPS (done once):
    `GOOGLE_TOKEN_URL` in production; the server refuses to start with them on an
    https origin. After editing, `docker compose up -d` in `/home/trungtran/projects/youtd/current`
    recreates the container with the new values.
-3. Cloudflare DNS: `A youtd → <VPS_PUBLIC_IP>`, proxied. SSL mode Full (strict).
+3. Cloudflare DNS: `A youtd → <VPS public IP>`, proxied. SSL mode Full (strict).
 4. nginx: install the site's port-80 block, `certbot certonly --webroot -w
    /var/www/letsencrypt -d youtd.0xtrungtran.com`, then the full file;
    `nginx -t && systemctl reload nginx`. The certbot timer renews it. The file's
@@ -348,7 +348,7 @@ First-time setup, as for production with these differences:
    production. Google sign-in needs the redirect URI
    `https://beta-youtd.0xtrungtran.com/api/auth/google/callback` added to the
    OAuth client.
-3. Cloudflare DNS: `A beta-youtd → <VPS_PUBLIC_IP>`, proxied. A first-level name
+3. Cloudflare DNS: `A beta-youtd → <VPS public IP>`, proxied. A first-level name
    is covered by Cloudflare's certificate for `*.0xtrungtran.com`; `beta.youtd`
    would not be.
 4. nginx: `deploy/nginx/beta-youtd.0xtrungtran.com.conf`, its certificate via
